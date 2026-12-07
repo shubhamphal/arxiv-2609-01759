@@ -1,0 +1,26 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Arxiv260901759.hashimoto_five_term_and_bass_ihara",
+    "Arxiv260901759.hashimoto_spectral_norm_and_mixing",
+    "Arxiv260901759.terminal_rectangle_area_bounds",
+    "Arxiv260901759.spectral_chopping_and_protocol_lower_bounds",
+    "Arxiv260901759.distributional_randomized_and_nondeterministic_bounds",
+    "Arxiv260901759.broder_shamir_nonbacktracking_expectation",
+    "Arxiv260901759.exists_high_girth_expander_all_degrees",
+    "Arxiv260901759.high_girth_chopping_and_all_model_resolution",
+    "Arxiv260901759.high_girth_distance_k_conjecture",
+    "Arxiv260901759.matching_ball_coloring_upper_bounds",
+    "Arxiv260901759.projective_plane_exact_benchmark",
+    "Arxiv260901759.infinite_tree_jump_and_local_indistinguishability",
+    "Arxiv260901759.girth_threshold_sharpness_and_universal_lower_bound",
+    "Arxiv260901759.k_local_hypercube_and_bch_cayley_quotients"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

@@ -1,0 +1,670 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks,bookmarks=false,hypertexnames=false]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\leanline}[1]{\texttt{Arxiv\allowbreak{}2609\allowbreak{}01759.\allowbreak{}lean\#\allowbreak{}L#1}}
+\newcommand{\leandecl}[2]{\texttt{#1} (\leanline{#2})}
+
+\emergencystretch=1.4em
+
+\title[Resolution of the High-Girth Distance-$k$ Conjecture]{Resolution of the High-Girth Distance-$k$ Conjecture}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\subjclass[2020]{Primary 68Q17, 05C50; Secondary 05C80, 94A05, 68R10.}
+\keywords{Karchmer--Wigderson games, communication complexity, graph distance relation, chopping game, non-backtracking Hashimoto matrix, Bass--Ihara trace formula, high-girth expanders, projective planes, local hypercubes, BCH codes}
+
+\begin{document}
+
+\begin{abstract}
+We resolve in the affirmative the high-girth distance-$k$ conjecture in both its deterministic alternating communication and chopping-game formulations. For a simple graph $G = (V, E)$ and an integer $k \ge 1$, the graph distance-$k$ relation provides Alice with $x \in V$ and Bob with $y \in V$ at distance $k$, and requires Alice to output a neighbor of $x$ at distance $k - 1$ from $y$ and Bob to output a neighbor of $y$ at distance $k - 1$ from $x$. We prove that on every finite $n$-regular simple graph ($n \ge 3$) of girth strictly greater than $2 k$ with nontrivial adjacency spectral bound $\Lambda \ge 2 \sqrt{q}$ ($q = n - 1$) and effective Hashimoto radius $\rho = (\Lambda + \sqrt{\Lambda^2 - 4 q}) / 2$, every nonempty two-sided terminal combinatorial rectangle $A \times B$ satisfies $|A| |B| < 225 k^2 (\rho / q)^{2 k} |V|^2$. The proof derives an exact five-term expansion of all positive powers of the non-normal Hashimoto non-backtracking operator in spherical Chebyshev polynomials of the adjacency matrix, yielding a directed-edge expander mixing inequality that bounds solved distance-$k$ pairs against total distance-$k$ pairs. Combining this spectral method with a self-contained construction of finite connected $n$-regular simple graphs of girth strictly above $2 k$ and spectral bound $4 n^{3 / 4}$ for every $k \ge 1$ and every even or odd degree $n \ge 257$ via random permutation lifts, the multigraph Bass--Ihara trace identity, and girth-preserving switchings, we prove that for every $d \ge 2$ and $k \ge 1$ and all sufficiently large $n$, every $d$-round deterministic protocol has maximum per-round message length at least $(1 / (4 d)) k \log_2 n$ bits and every winning $d$-round chopping strategy has width at least $n^{k / (3 d)}$. We extend the lower bound to unbounded-round binary protocol trees, asymmetric two-round protocols with a factor-of-two sharper Hoffman bound, public-coin randomized protocols, and nondeterministic terminal rectangle covers, and complement it with matching $\Theta((k / d) \log_2 n)$ ball-coloring upper bounds, exact integer benchmarks on projective-plane incidence graphs, a three-round $\lceil \log_2 n \rceil + \lceil \log_2(2 k + 1) \rceil + 1$ protocol on the infinite $n$-regular tree, exact girth-$2 k$ threshold sharpness, and explicit odd-power binary BCH $k$-local $n$-hypercubes. All definitions and proofs are formalized and machine-checked in Lean 4 with Mathlib using no external axioms.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+\subsection{Background and the High-Girth Distance-$k$ Conjecture}
+
+The Karchmer--Wigderson correspondence \cite{KW90} identifies the depth and size of Boolean circuits and formulas with the round and message complexity of deterministic search games, and underpins top-down lower bounds for bounded-depth circuits from depth three \cite{HJP95} to depth four \cite{GRSS23} as well as symmetry-invariant $\mathrm{AC}^0$ formula bounds \cite{Ros19}. In a recent study of top-down and local lower bounds for $\mathrm{AC}^0$ circuits, G\"ulce Karde\c{s} and Benjamin Rossman \cite{KR26} isolated the communication complexity of moving one step closer along shortest paths in sparse regular graphs as a pure graph-theoretic model of local distance search, formulating the graph distance-$k$ relation (Definition 6.1 of \cite{KR26}), its Karchmer--Wigderson chopping game $\mathrm{Chop}^{G, = k}_{d, m}$ (Definition 6.2 of \cite{KR26}), and the High-girth Distance-$k$ Conjecture (Conjecture 6.6 of \cite{KR26}).
+
+Let $G = (V, E)$ be a simple undirected graph and let $k \ge 1$ be an integer. In the graph distance-$k$ search problem on $G$, Alice receives a vertex $x \in V$ and Bob receives a vertex $y \in V$ under the promise $\mathrm{dist}_G(x, y) = k$. After communicating according to an alternating protocol, Alice outputs a vertex $x' \in V$ determined by $x$ and the transcript, and Bob outputs a vertex $y' \in V$ determined by $y$ and the transcript; the pair $(x', y')$ is valid if
+\begin{equation}
+\{x, x'\} \in E, \quad \mathrm{dist}_G(x', y) = k - 1, \quad \{y, y'\} \in E, \quad \mathrm{dist}_G(y', x) = k - 1. \tag{1}
+\end{equation}
+
+Notice that the two outputs are not required to agree even when $k = 1$ (where agreement holds automatically since $x' = y$ and $y' = x$) or $k = 2$ (where uniqueness of a common neighbor follows whenever $\mathrm{girth}(G) > 4$), and no global port labeling or common edge name is demanded. When $\mathrm{girth}(G) > 2 k$, every pair $(x, y)$ at distance $k$ is joined by a unique geodesic $x = v_0, v_1, \dots, v_k = y$, so $(x', y') = (v_1, v_{k - 1})$ is uniquely forced. A greedy proper coloring of vertices at pairwise distance between $1$ and $2 k$ allows Alice to identify $x$ unambiguously within Bob's $k$-sphere using $O(k \log_2 n)$ bits in round one, after which Bob sends back the local index of $v_1$ among the $n$ neighbors of $x$ using $\lceil \log_2 n \rceil$ bits (Proposition 6.5 of \cite{KR26}); splitting Alice's color and Bob's reply across $d \ge 2$ rounds gives maximum per-round message length $O((k / d) \log_2 n)$ bits.
+
+By contrast, on the infinite $n$-regular tree $T_n$ (which has infinite girth and whose induced closed radius-$k$ balls are isomorphic to those of every $n$-regular graph of girth greater than $2 k + 1$), Karde\c{s} and Rossman proved that fixing a root and port labeling collapses the communication complexity from $O(k \log_2 n)$ to $\lceil \log_2 n \rceil + \lceil \log_2(2 k + 1) \rceil + \lceil \log_2(k + 1) \rceil = O(\log_2 n + \log_2 k)$ bits in just three rounds (Theorem 6.7 of \cite{KR26}): Alice and Bob compare depths modulo $2 k + 1$ relative to the root to locate the depth of their lowest common ancestor, after which each player not equal to that ancestor simply steps toward the root without learning anything about the sibling subtree containing the other player. No finite $n$-regular graph admits a globally consistent parent orientation without cycles, and Conjecture 6.6 of \cite{KR26} asserts that this finite-versus-infinite obstruction enforces an $\Omega_d(k \log_2 n)$ per-round lower bound on finite high-girth regular graphs.
+
+\begin{conjecture}[High-girth Distance-$k$ Conjecture; Conjecture 6.6 of \cite{KR26}]
+For every $d \ge 2$, there exists a constant $c_d > 0$ such that for every $k \ge 1$ and all sufficiently large $n$, there exists a finite connected $n$-regular simple graph $G$ with $\mathrm{girth}(G) > 2 k$ on which every deterministic $d$-round protocol for the graph distance-$k$ relation has maximum per-round message length at least $c_d k \log_2 n$ bits. Strongly, in the $d$-round graph distance-$k$ chopping game on $G$, every winning width $m$ satisfies $m \ge n^{\Omega_d(k)}$.
+\end{conjecture}
+
+Classical existence theorems for regular graphs of prescribed degree and girth originating with Sachs \cite{Sac63} produce high-girth graphs without control over spectral expansion, whereas naive adjacency expander mixing \cite{AC88} only detects whether a rectangle $A \times B$ contains a distance-$k$ pair, yielding no direct penalty for assigning a single local first step $x' = f_A(x)$ to every $x \in A$ and $y' = f_B(y)$ to every $y \in B$. Indeed, fixing $f_A(x)$ restricts Alice to a fraction $1 / n$ of the $k$-sphere around $x$, independent of $k$; to recover an exponential penalty $n^{-\Omega(k)}$ growing linearly in the distance $k$, one must capture the simultaneous constraint that the unique geodesic from $x$ to $y$ starts along the oriented edge $(x, f_A(x))$ \emph{and} terminates along the oriented edge $(f_B(y), y)$ through $k - 1$ non-backtracking transitions.
+
+\subsection{Summary of Main Results}
+
+We give a complete affirmative proof of Conjecture 1.1 in both its protocol and chopping-game forms, together with a unified spectral and combinatorial theory of the graph distance-$k$ relation across communication models and benchmark graph families. Our formalization in Lean 4 (\texttt{Arxiv260901759.\allowbreak{}lean}) comprises fourteen public theorems and zero external axioms, organized into four pillars.
+
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item \textbf{Five-term non-backtracking Hashimoto calculus and directed-edge mixing (Section 3).} Let $G = (V, E)$ be a finite $n$-regular simple graph ($n \ge 3$, $q = n - 1$) with adjacency matrix $A_G$ and oriented edge set $\vec{E}(G)$ of cardinality $n |V|$. Using the tail and head incidence matrices $T, S \in \mathbb{R}^{\vec{E}(G) \times V}$ and the reversal involution $J$ on $\vec{E}(G)$, we factor the Hashimoto non-backtracking operator \cite{Has89} as $H = S T^{\mathsf{T}} - J$ and establish an exact closed five-term expansion of $H^m$ ($m \ge 1$) in parity-summed Chebyshev polynomials $V_r(A_G)$, the spherical projection $T^{\mathsf{T}} H^{k - 1} S = B_k(A_G)$ (matching the distance-$k$ indicator matrix whenever $\mathrm{egirth}(G) > 2 k$), and the exact even-power Bass--Ihara trace formula \cite{Bas92} on arbitrary $2 r$-regular Schreier permutation multigraphs with loops and parallel edges (Theorem 3.1, \texttt{hashimoto\string_\allowbreak{}five\string_\allowbreak{}term\string_\allowbreak{}and\string_\allowbreak{}bass\string_\allowbreak{}ihara} at \leanline{1684}). Although $H$ is non-normal, every mean-zero vector $w \perp \mathbf{1}_{\vec{E}(G)}$ satisfies $T^{\mathsf{T}} w \perp \mathbf{1}_V$ and $S^{\mathsf{T}} w \perp \mathbf{1}_V$, allowing us to control $\|H^{k - 1} w\|_2 \le 11 k \rho^k \|w\|_2$ directly from the mean-zero adjacency bound $\Lambda \ge 2 \sqrt{q}$ via the effective Hashimoto radius $\rho = (\Lambda + \sqrt{\Lambda^2 - 4 q}) / 2$ (compare the non-backtracking mixing analysis of \cite{ABLS07}), alongside $\|B_k(A_G) v\|_2 \le 2 (k + 1) \rho^k \|v\|_2$ and the resulting two-sided vertex and directed-edge expander mixing inequalities (Theorem 3.2, \texttt{hashimoto\string_\allowbreak{}spectral\string_\allowbreak{}norm\string_\allowbreak{}and\string_\allowbreak{}mixing} at \leanline{2584}).
+\item \textbf{Terminal-rectangle bounds and lower bounds across all communication models (Section 4).} On any nonempty two-sided terminal rectangle $A \times B$, lifting $A$ and $B$ to the injected oriented-edge sets $S_A = \{(x, f_A(x)) : x \in A\}$ and $S_B = \{(f_B(y), y) : y \in B\}$ separates the vertex-mixing main term $n q^{k - 1} |A| |B| / |V|$ from the directed-edge main term $q^{k - 1} |A| |B| / (n |V|)$ by $(n - 1 / n) q^{k - 1} > q^k$, forcing
+\begin{equation}
+|A| |B| < 225 k^2 \left(\frac{\rho}{q}\right)^{2 k} |V|^2 \tag{2}
+\end{equation}
+\end{enumerate}
+
+(specializing to $225 k^2 q^{-k} |V|^2$ when $\Lambda = 2 \sqrt{q}$), together with companion one-sided and distance-$k$-avoiding bounds (Theorem 4.1, \texttt{terminal\string_\allowbreak{}rectangle\string_\allowbreak{}area\string_\allowbreak{}bounds} at \leanline{2929}). Reducing alternating variable-length $L$-bit protocols through the Karchmer--Wigderson partitioning game to the chopping game at width $m = 2^{L + 1} - 1$ yields $(q / \rho)^{2 k} < 225 k^2 m^d$ for every winning $d$-round chopping strategy, matching bounds for Alice-first and Bob-first protocols and for unbounded-round binary protocol trees $(q / \rho)^{2 k} < 225 k^2 \cdot 2^{\mathrm{depth}(T)}$, and a factor-of-two sharper Hoffman lower bound $(q / \rho)^{2 k} < (4 k + 2) M_1$ on Alice's round-one alphabet in any asymmetric two-round $(M_1, M_2)$ protocol independent of $M_2$ (Theorem 4.2, \texttt{spectral\string_\allowbreak{}chopping\string_\allowbreak{}and\string_\allowbreak{}protocol\string_\allowbreak{}lower\string_\allowbreak{}bounds} at \leanline{3535}). Summing directed-edge mixing across leaf partitions further establishes a uniform distance-$k$ distributional accuracy ceiling $1 / n^2 + 11 k \sqrt{2^{\mathrm{depth}(T)}} (\rho / q)^k$, a Yao \cite{Yao77} public-coin randomized worst-case error-$\varepsilon$ lower bound, and a nondeterministic terminal rectangle-cover bound $(q / \rho)^{2 k} < 225 k^2 R$ (Theorem 4.3, \texttt{distributional\string_\allowbreak{}randomized\string_\allowbreak{}and\string_\allowbreak{}nondeterministic\string_\allowbreak{}bounds} at \leanline{3965}).
+
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item \textbf{Self-contained all-degree high-girth expanders and resolution of Conjecture 1.1 (Section 5).} On known explicit non-bipartite Ramanujan graphs $X^{p, q_0}$ of Lubotzky, Phillips, and Sarnak \cite{LPS88} (degree $n = p + 1$ for primes $p \equiv 1 \pmod 4$, $\Lambda \le 2 \sqrt{n - 1}$, $\rho = \sqrt{n - 1}$), Theorem 4.2 already implies $(n - 1)^k < 225 k^2 m^d$ and $L \ge ((1 - o(1)) / d) k \log_2 n$. To prove Conjecture 1.1 unconditionally for \emph{every} sufficiently large integer degree $n$ (not merely prime-plus-one degrees) with zero unformalized algebraic-geometry or automorphic inputs, we formalize from first principles a Broder--Shamir \cite{BS87} non-backtracking high-moment argument (compare Friedman's optimal second-eigenvalue theorem \cite{Fri08}) combined with short-cycle concentration (compare \cite{MWW04}) and girth-preserving switchings. For even $n_0 = 2 r \ge 64$ and $k \ge 1$ at trace exponent $2 m = 8 k$ and vertex count $N = n_0^{8 k}$, we enumerate cyclically reduced words exactly as $(2 r - 1)^{2 m} + (2 r - 1)$, bound the expected excess Hashimoto trace by $n_0^{3 m}$, infer non-backtracking spectral concentration via our multigraph Bass--Ihara identity, and eliminate all pairwise vertex-disjoint short cycles of length at most $2 k$ by long-range permutation switchings with bounded Schur perturbation (Theorem 5.1, \texttt{broder\string_\allowbreak{}shamir\string_\allowbreak{}nonbacktracking\string_\allowbreak{}expectation} at \leanline{6175}). For odd degrees $n = n_0 + 1$, since $N = n_0^{8 k}$ is even, augmenting by a fixed-point-free involution refined via monotone deterministic two-switches preserves girth above $2 k$ and shifts the spectrum by at most $1$, producing for every $k \ge 1$ and every $n \ge 257$ a finite connected $n$-regular simple graph $G$ on $N = (2 \lfloor n / 2 \rfloor)^{8 k}$ vertices with $\mathrm{egirth}(G) > 2 k$ and spectral bound $4 n^{3 / 4}$ (Theorem 5.2, \texttt{exists\string_\allowbreak{}high\string_\allowbreak{}girth\string_\allowbreak{}expander\string_\allowbreak{}all\string_\allowbreak{}degrees} at \leanline{6198}). Since $q / \rho \ge n^{1 / 4} / 8$, we obtain the uniform all-model lower bounds $m \ge n^{k / (3 d)}$, $L \ge (1 / (4 d)) k \log_2 n$, $\mathrm{depth}(T) \ge (k / 3) \log_2 n$, $M_1 \ge n^{k / 3}$, $C \ge (k / 3) \log_2 n$ at randomized error $1 / 3$, and $R \ge n^{k / 3}$ (Theorem 5.3, \texttt{high\string_\allowbreak{}girth\string_\allowbreak{}chopping\string_\allowbreak{}and\string_\allowbreak{}all\string_\allowbreak{}model\string_\allowbreak{}resolution} at \leanline{6285}), and in particular resolve Conjecture 1.1 with explicit constant $c_d = 1 / (4 d)$ (Theorem 5.4, \texttt{high\string_\allowbreak{}girth\string_\allowbreak{}distance\string_\allowbreak{}k\string_\allowbreak{}conjecture} at \leanline{6435}).
+\item \textbf{Matching upper bounds, projective planes, infinite-tree jump, girth sharpness, and local hypercubes (Section 6).} On every finite nonempty $n$-regular simple graph ($n \ge 3$) with $\mathrm{egirth}(G) > 2 k$, one-round protocols fail for every $L$, greedy distance-$2 k$ coloring achieves an asymmetric $(M_1, n)$ protocol with $M_1 = 1 + n \sum_{j = 0}^{2 k - 1} (n - 1)^j \le 2 n (n - 1)^{2 k - 1}$ and a two-round binary tree of depth at most $(2 k + 1) \lceil \log_2 n \rceil + 1$, and balanced two-phase chunking yields for every $d \ge 2$ a $d$-round protocol with $L \le \lfloor 10 k \lceil \log_2 n \rceil / d \rfloor + 1$, matching our lower bound up to an absolute constant simultaneously in $d$, $k$, and $n$ (Theorem 6.1, \texttt{matching\string_\allowbreak{}ball\string_\allowbreak{}coloring\string_\allowbreak{}upper\string_\allowbreak{}bounds} at \leanline{6804}). On the Levi incidence graph of the projective plane $\mathrm{PG}(2, F)$ over any finite field $F$ of order $q$ ($n = q + 1$, $|V| = 2 (q^2 + q + 1)$, exact $\mathrm{egirth} = 6$, $k = 2$), we determine the exact extremal point-side terminal area $(q + 1)^2$, the \emph{exact} integer optimal asymmetric two-round alphabet sizes $(M_1^*, M_2^*) = (q^2 + q + 1, q + 1)$, and the constant-free lower bounds $q^2 < m^d$ and $2 \log_2 q < \mathrm{depth}(T)$ (Theorem 6.2, \texttt{projective\string_\allowbreak{}plane\string_\allowbreak{}exact\string_\allowbreak{}benchmark} at \leanline{7219}). On the infinite $n$-regular tree ($n \ge 2$), we construct a three-round adaptive binary protocol of depth at most $\lceil \log_2 n \rceil + \lceil \log_2(2 k + 1) \rceil + 1$ (refining Theorem 6.7 of \cite{KR26}) and formalize the radius-$k$ local-isomorphism jump against our finite expanders (Theorem 6.3, \texttt{infinite\string_\allowbreak{}tree\string_\allowbreak{}jump\string_\allowbreak{}and\string_\allowbreak{}local\string_\allowbreak{}indistinguishability} at \leanline{7798}). We next prove exact sharpness of the hypothesis $\mathrm{egirth}(G) > 2 k$: blown-up even cycles $C_{2 k}[\overline{K}_r]$ ($k \ge 2$, $\mathrm{egirth} \le 2 k$) and balanced complete bipartite graphs $K_{n, n}$ ($k = 2$, exact $\mathrm{egirth} = 4$) admit zero-bit protocols, whereas \emph{every} finite nonempty $n$-regular simple graph ($n \ge 2$) with $\mathrm{egirth}(G) > 2 k$ forces $\mathrm{depth}(T) \ge 2 \log_2 n$ and $(2^{L + 1} - 1)^d \ge n^2$ with no spectral hypothesis at all (Theorem 6.4, \texttt{girth\string_\allowbreak{}threshold\string_\allowbreak{}sharpness\string_\allowbreak{}and\string_\allowbreak{}universal\string_\allowbreak{}lower\string_\allowbreak{}bound} at \leanline{7862}). Finally, we formalize $k$-local $n$-hypercubes (Definition 6.3 of \cite{KR26}; see also \cite{KKM99}) and their $\mathbb{F}_2$ Cayley-quotient realization from $(2 k + 1)$-wise linearly independent spanning generators (Proposition 6.4 of \cite{KR26}), together with the Hamming sphere-packing lower bound and an explicit odd-power binary BCH instantiation over $\mathbb{F}_{2^t}$ ($n = 2^t - 1$) of dimension $m \le 1 + k t$, vertex count at most $2 (n + 1)^k$, and two-round distance-$k$ syndrome complexity at most $1 + (k + 1) t$ bits (Theorem 6.5, \texttt{k\string_\allowbreak{}local\string_\allowbreak{}hypercube\string_\allowbreak{}and\string_\allowbreak{}bch\string_\allowbreak{}cayley\string_\allowbreak{}quotients} at \leanline{8191}).
+\end{enumerate}
+
+\subsection{Relation to Prior Work and Remaining Open Problems}
+
+Definitions 2.2, 6.1, 6.2, and 6.3, Propositions 6.4 and 6.5, Conjecture 6.6, and Theorem 6.7 originate in the paper of G\"ulce Karde\c{s} and Benjamin Rossman \cite{KR26}. We explicitly credit the distance-$2 k$ ball-coloring paradigm of Theorem 6.1(2), the three-round rooted-tree depth-comparison protocol underlying Theorem 6.3(1), and the $(2 k + 1)$-wise independent $\mathbb{F}_2$ Cayley-quotient criterion of Theorem 6.5(1) to \cite{KR26}; our contributions in those three items are their full machine-checked formalization together with the all-$d \ge 2$ balanced chunking bound $\lfloor 10 k \lceil \log_2 n \rceil / d \rfloor + 1$, the single-bit adaptive refinement replacing $\lceil \log_2(k + 1) \rceil$ by $1$ on $T_n$, and the explicit char-$2$ Frobenius--Vandermonde binary BCH family over $\mathbb{F}_{2^t}$. The main new mathematical contributions of the present paper are the five-term non-backtracking Hashimoto mixing framework and terminal-rectangle inequality (Theorems 3.1, 3.2, and 4.1), the unified lower bounds across chopping, alternating, binary, asymmetric two-round, public-coin randomized, and nondeterministic cover models (Theorems 4.2 and 4.3), the self-contained all-degree high-girth expander construction and complete resolution of Conjecture 6.6 (Theorems 5.1 through 5.4), the exact projective-plane benchmark (Theorem 6.2), and the girth-$2 k$ discontinuity paired with the universal expansion-free $2 \log_2 n$ floor (Theorem 6.4).
+
+We emphasize candidly that the Boolean-hypercube conjectures of \cite{KR26} -- namely Conjectures 4.8 and 4.9 on top-down and local lower bounds for $\mathrm{AC}^0$ circuits and the distance-$k$ search problem on $Q_n = \{0, 1\}^n$ -- remain completely open and are not addressed by our Hashimoto spectral technique. Two independent structural obstructions prevent transfer from high-girth expanders to $Q_n$:
+
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item \emph{Girth collapse:} $\mathrm{girth}(Q_n) = 4$, so for $k \ge 2$ two vertices at Hamming distance $k$ are joined by $k$ distinct valid first steps and by a factorial multiplicity of length-$k$ geodesics, relaxing the unique-edge constraint in (1) by a factor of $k$ at each endpoint.
+\item \emph{Absence of additive-to-multiplicative spectral gap:} the second adjacency eigenvalue of $Q_n$ is $\lambda_2(Q_n) = n - 2$, for which $\rho(n - 1, n - 2)$ is nonexistent in the super-Ramanujan regime only when $n - 2 < 2 \sqrt{n - 1}$ ($n \le 5$) and equals $(n - 2 + \sqrt{n^2 - 8 n + 8}) / 2 = n - 4 + O(1 / n)$ for large $n$, giving $(q / \rho)^{2 k} = (1 + O(1 / n))^{2 k}$, which is trivial for $k \ll n$.
+\end{enumerate}
+
+Likewise, three natural quantitative refinements on high-girth graphs and $k$-local hypercubes remain open and are discussed in Section 7: determining the exact leading constant in $d = 2$ between our Ramanujan lower bound $(1 - o(1)) k \log_2 n$ (Theorem 4.2(6)) and the ball-coloring upper bound $(2 + o(1)) k \log_2 n$ (Theorem 6.1), sharpening our explicit all-degree constant $c_d = 1 / (4 d)$ (and Ramanujan constant $1 / d$) toward $2 / d$ via an all-degree near-Ramanujan high-girth construction, and proving $\Omega_d(k \log_2 n)$ lower bounds on $k$-local $n$-hypercubes of size $O(n^k)$ such as our binary BCH Cayley graphs of Theorem 6.5(2), which share the short $4$-cycles of $Q_n$ while eliminating the global coordinate structure.
+
+\section{Formal Models and Definitions}
+
+We record the exact definitions used throughout the paper and their line-by-line anchors in \texttt{Arxiv260901759.\allowbreak{}lean} (in strictly ascending declaration order).
+
+\subsection{Alternating Protocols, Partitioning, Chopping, and Generalized Models}
+
+Let $V$ be a vertex type and let $G = (V, E)$ be a simple graph (\texttt{Simple\allowbreak{}Graph V}), equipped with its shortest-path metric $\mathrm{dist}_G(x, y) \in \mathbb{N}$ (taking value $0$ when $x = y$ or when $x$ and $y$ lie in distinct connected components), extended metric $\mathrm{edist}_G(x, y) \in \mathbb{N} \cup \{\infty\}$, and extended girth $\mathrm{egirth}(G) \in \mathbb{N} \cup \{\infty\}$ (the infimum of cycle lengths in $G$, equal to $\infty$ when $G$ is acyclic).
+
+\begin{itemize}[leftmargin=1.8em]
+\item \textbf{Alternating $d$-round $L$-bit protocols} (\texttt{Graph\allowbreak{}Dist\allowbreak{}Protocol} at \leanline{75}, \texttt{protocol\allowbreak{}Transcript} at \leanline{87}, \texttt{Solves\allowbreak{}Graph\allowbreak{}Dist} at \leanline{99}, and \texttt{Solves\allowbreak{}Graph\allowbreak{}Dist\allowbreak{}Bob\allowbreak{}First} at \leanline{109}). For $d, L \in \mathbb{N}$, a deterministic protocol $P$ specifies a round message function $\mathrm{send}_P : \{0, \dots, d - 1\} \times V \times (\{0, 1\}^*)^* \to \{0, 1\}^*$ with $|\mathrm{send}_P(t, v, \tau)| \le L$ for all $(t, v, \tau)$, together with output maps $\mathrm{out}_{A, P}, \mathrm{out}_{B, P} : V \times (\{0, 1\}^*)^* \to V$. On input $(x, y) \in V^2$, the Alice-first transcript is defined recursively by $\tau_0(x, y) = [\,]$ and, for $0 \le r < d$, $\tau_{r + 1}(x, y) = \tau_r(x, y) \mathbin{{+}{+}} [\mathrm{send}_P(r, z_r, \tau_r(x, y))]$ where $z_r = x$ if $r$ is even and $z_r = y$ if $r$ is odd (with $\tau_{r + 1} = \tau_r$ for $r \ge d$). The protocol $P$ solves the graph distance-$k$ relation on $G$ if for every $(x, y) \in V^2$ with $\mathrm{dist}_G(x, y) = k$, the outputs $x' = \mathrm{out}_{A, P}(x, \tau_d(x, y))$ and $y' = \mathrm{out}_{B, P}(y, \tau_d(x, y))$ satisfy (1). Allowing variable-length bitstrings of length at most $L$ strictly subsumes fixed-length $L$-bit protocols ($2^L$ messages), prefix-free protocols, and protocols using fewer than $d$ rounds (by sending the empty bitstring in unused rounds); the set $\{0, 1\}^{\le L}$ has exact cardinality $\sum_{j = 0}^L 2^j = 2^{L + 1} - 1$. In the Bob-first variant \texttt{Solves\allowbreak{}Graph\allowbreak{}Dist\allowbreak{}Bob\allowbreak{}First}, the transcript is $\tau_d(y, x)$ while the validity condition on $(\mathrm{out}_{A, P}(x, \tau_d(y, x)), \mathrm{out}_{B, P}(y, \tau_d(y, x)))$ is unchanged.
+\item \textbf{Terminal rectangles, partitioning game, and chopping game} (defined by \texttt{Is\allowbreak{}Terminal\allowbreak{}Rect} at \leanline{120}, \texttt{Is\allowbreak{}One\allowbreak{}Sided\allowbreak{}Terminal\allowbreak{}Rect} at \leanline{127}, \texttt{Graph\allowbreak{}Dist\allowbreak{}Part} at \leanline{134}, and \texttt{Graph\allowbreak{}Dist\allowbreak{}Chop} at \leanline{145}). A pair of finite subsets $A, B \subseteq V$ is \emph{two-sided terminal} if
+\begin{equation}
+\begin{aligned}
+&\forall x \in A,\; \exists x' \in N_G(x),\; \forall y \in B,\; \mathrm{dist}_G(x, y) = k \implies \mathrm{dist}_G(x', y) = k - 1, \\
+&\forall y \in B,\; \exists y' \in N_G(y),\; \forall x \in A,\; \mathrm{dist}_G(x, y) = k \implies \mathrm{dist}_G(y', x) = k - 1,
+\end{aligned} \tag{3}
+\end{equation}
+\end{itemize}
+
+and \emph{one-sided terminal} if the first line holds. The Karchmer--Wigderson partitioning predicate $\mathrm{Part}^{G, = k}_{d, m}(A, B)$ holds at $d = 0$ when $(A, B)$ is two-sided terminal, and at $d + 1$ when either $(A, B)$ is two-sided terminal or there exists $f : V \to \{0, \dots, m - 1\}$ such that $\mathrm{Part}^{G, = k}_{d, m}(B, \{x \in A : f(x) = i\})$ holds for all $0 \le i < m$. Matching Definition 6.2 of \cite{KR26}, the chopping predicate $\mathrm{Chop}^{G, = k}_{d, m}(A, B)$ holds at $d = 0$ when $(A, B)$ is two-sided terminal, and at $d + 1$ when either $(A, B)$ is two-sided terminal or there exists $A' \subseteq A$ with $|A| \le m |A'|$ such that $\mathrm{Chop}^{G, = k}_{d, m}(B', A')$ holds for every $B' \subseteq B$. Writing $|A| \le m |A'|$ is equivalent to $|A'| \ge |A| / m$ for all $m \ge 1$ and avoids division at $m = 0$.
+
+\begin{itemize}[leftmargin=1.8em]
+\item \textbf{Adaptive binary protocol trees, asymmetric two-round protocols, public-coin protocols, and rectangle covers} (defined via \texttt{Binary\allowbreak{}Graph\allowbreak{}Protocol} at \leanline{155}, \texttt{Binary\allowbreak{}Graph\allowbreak{}Protocol.\allowbreak{}depth} at \leanline{161}, \texttt{Binary\allowbreak{}Graph\allowbreak{}Protocol.\allowbreak{}alternations} at \leanline{168}, \texttt{Binary\allowbreak{}Graph\allowbreak{}Protocol.\allowbreak{}rounds} at \leanline{176}, \texttt{Binary\allowbreak{}Graph\allowbreak{}Protocol.\allowbreak{}eval} at \leanline{181}, \texttt{Is\allowbreak{}Valid\allowbreak{}Dist\allowbreak{}Output} at \leanline{187}, \texttt{Solves\allowbreak{}Binary\allowbreak{}Graph\allowbreak{}Dist} at \leanline{192}, \texttt{Asym\allowbreak{}Two\allowbreak{}Round\allowbreak{}Protocol} at \leanline{200}, \texttt{Solves\allowbreak{}Asym\allowbreak{}Two\allowbreak{}Round} at \leanline{211}, \texttt{Solves\allowbreak{}Public\allowbreak{}Coin\allowbreak{}Graph\allowbreak{}Dist} at \leanline{221}, \texttt{Has\allowbreak{}Terminal\allowbreak{}Rect\allowbreak{}Cover} at \leanline{232}, and \texttt{dist\allowbreak{}Pairs\allowbreak{}Card} at \leanline{239}). A binary protocol tree $T$ on $V$ is a finite rooted binary tree whose internal nodes are labeled either \texttt{alice} or \texttt{bob} with a local bit query $V \to \{0, 1\}$ and whose leaves carry local output maps $(\mathrm{out}_A, \mathrm{out}_B) : (V \to V)^2$; its depth $\mathrm{depth}(T)$ is its worst-case root-to-leaf bit length, and $\mathrm{rounds}(T)$ counts Alice-first speaker turns ($0$ for a leaf, and $1 + \mathrm{alternations}(\mathrm{true}, T)$ otherwise). An asymmetric two-round protocol of shape $(M_1, M_2)$ consists of $\mathrm{msg}_A : V \to [M_1]$, $\mathrm{msg}_B : V \times [M_1] \to [M_2]$, $\mathrm{out}_A : V \times [M_2] \to V$, and $\mathrm{out}_B : V \times [M_1] \to V$ (giving $\mathrm{out}_A$ access to $\mathrm{msg}_A(x)$ adds no power since $\mathrm{msg}_A(x)$ is already a function of $x$). A public-coin protocol indexed by a finite coin space $\Omega$ is a family $R : \Omega \to \mathrm{BinaryGraphProtocol}(V)$ with $\mathrm{depth}(R(\omega)) \le C$ for all $\omega \in \Omega$ such that $|\{\omega \in \Omega : R(\omega) \text{ solves } (x, y)\}| \ge (1 - \varepsilon) |\Omega|$ whenever $\mathrm{dist}_G(x, y) = k$. A nondeterministic terminal rectangle cover of size $R$ is a collection $\{(A_i, B_i)\}_{i = 0}^{R - 1}$ of (possibly overlapping) two-sided terminal rectangles covering all pairs $(x, y)$ with $\mathrm{dist}_G(x, y) = k$. For $A, B \subseteq V$, we write $E_k(A, B) = |\{(x, y) \in A \times B : \mathrm{dist}_G(x, y) = k\}|$ (\texttt{dist\allowbreak{}Pairs\allowbreak{}Card G k A B}).
+\end{itemize}
+
+\subsection{Spherical Chebyshev Polynomials, Hashimoto Operators, and Graph Families}
+
+\begin{itemize}[leftmargin=1.8em]
+\item \textbf{Chebyshev families} (\texttt{spherical\allowbreak{}Cheb\allowbreak{}U} at \leanline{245}, \texttt{spherical\allowbreak{}Cheb\allowbreak{}V} at \leanline{252}, \texttt{spherical\allowbreak{}Cheb\allowbreak{}B} at \leanline{257}, and \texttt{spherical\allowbreak{}Cheb\allowbreak{}T} at \leanline{266}). For branching parameter $q \in \mathbb{R}$ and degree parameter $n \in \mathbb{R}$, we define in $\mathbb{R}[X]$:
+\begin{itemize}[leftmargin=1.6em]
+\item $U_{q, 0} = 1$, $U_{q, 1} = X$, and $U_{q, r + 2} = X U_{q, r + 1} - q U_{q, r}$;
+\item $V_{q, r} = \sum_{j = 0}^{\lfloor r / 2 \rfloor} U_{q, r - 2 j}$ (with convention $V_{q, r} = 0$ for negative integers $r$);
+\item $B_{n, 0} = 1$, $B_{n, 1} = X$, $B_{n, 2} = X^2 - n$, and $B_{n, k + 3} = X B_{n, k + 2} - (n - 1) B_{n, k + 1}$;
+\item $T_{q, 0} = 2$, $T_{q, 1} = X$, and $T_{q, m + 2} = X T_{q, m + 1} - q T_{q, m}$.
+\end{itemize}
+\item \textbf{Simple-graph and multigraph Hashimoto operators and spectral radius} (\texttt{Dir\allowbreak{}Edge} at \leanline{272}, \texttt{graph\allowbreak{}Adj\allowbreak{}Matrix} at \leanline{278}, \texttt{tail\allowbreak{}Matrix} at \leanline{283}, \texttt{head\allowbreak{}Matrix} at \leanline{288}, \texttt{rev\allowbreak{}Matrix} at \leanline{293}, \texttt{hashimoto\allowbreak{}Matrix} at \leanline{300}, the predicate \texttt{Has\allowbreak{}Spectral\allowbreak{}Bound} at \leanline{307}, radius \texttt{hashimoto\allowbreak{}Radius} at \leanline{315}, \texttt{perm\allowbreak{}Step} at \leanline{321}, \texttt{perm\allowbreak{}Adj\allowbreak{}Matrix} at \leanline{327}, \texttt{perm\allowbreak{}Hashimoto\allowbreak{}Matrix} at \leanline{332}, and \texttt{Is\allowbreak{}Cyclically\allowbreak{}Reduced\allowbreak{}Word} at \leanline{338}). On a simple graph $G$, let $\vec{E}(G) = \{(u, v) \in V^2 : \{u, v\} \in E\}$ and $(A_G)_{u, v} = \mathbf{1}_{\{u, v\} \in E}$. Define $T, S \in \mathbb{R}^{\vec{E}(G) \times V}$ and $J, H \in \mathbb{R}^{\vec{E}(G) \times \vec{E}(G)}$ by
+\begin{equation}
+T_{(u, v), w} = \mathbf{1}_{u = w}, \quad S_{(u, v), w} = \mathbf{1}_{v = w}, \quad J_{(u, v), (u', v')} = \mathbf{1}_{u = v' \wedge v = u'}, \quad H_{e_1, e_2} = \mathbf{1}_{e_{1, 2} = e_{2, 1} \wedge e_{2, 2} \neq e_{1, 1}}. \tag{4}
+\end{equation}
+\end{itemize}
+
+A finite simple graph $G$ satisfies $\mathrm{HasSpectralBound}(G, \Lambda)$ if $|\langle v, A_G v \rangle| \le \Lambda \|v\|_2^2$ for every $v : V \to \mathbb{R}$ with $\sum_{x \in V} v(x) = 0$, and the effective Hashimoto radius is $\rho(q, \Lambda) = (\Lambda + \sqrt{\Lambda^2 - 4 q}) / 2$. For a permutation tuple $\pi = (\pi_0, \dots, \pi_{r - 1}) \in \mathrm{Perm}([N])^r$ and port alphabet $\Sigma_r = \{\mathrm{false}, \mathrm{true}\} \times [r]$ with fixed-point-free port involution $\overline{(b, j)} = (\neg b, j)$, the step map is $\mathrm{step}_\pi(v, (\mathrm{false}, j)) = \pi_j(v)$ and $\mathrm{step}_\pi(v, (\mathrm{true}, j)) = \pi_j^{-1}(v)$, inducing the symmetric multiplicity adjacency matrix $(A_\pi)_{u, v} = |\{p \in \Sigma_r : \mathrm{step}_\pi(u, p) = v\}|$ on $[N]$ and the half-edge Hashimoto operator $(H_\pi)_{(u_1, p_1), (u_2, p_2)} = \mathbf{1}_{\mathrm{step}_\pi(u_1, p_1) = u_2 \wedge p_2 \neq \overline{p_1}}$ on $[N] \times \Sigma_r$. A port word $w : [L] \to \Sigma_r$ is \emph{cyclically reduced} if $w((i + 1) \bmod L) \neq \overline{w(i)}$ for every $i \in [L]$.
+
+\begin{itemize}[leftmargin=1.8em]
+\item \textbf{Benchmark and extremal graph families} (\texttt{Proj\allowbreak{}Plane\allowbreak{}Coord} at \leanline{343}, \texttt{proj\allowbreak{}Plane\allowbreak{}Incidence\allowbreak{}Graph} at \leanline{349}, \texttt{Inf\allowbreak{}Tree\allowbreak{}Vertex} at \leanline{356}, \texttt{inf\allowbreak{}Tree\allowbreak{}Root} at \leanline{360}, tree \texttt{infinite\allowbreak{}Reg\allowbreak{}Tree} at \leanline{365}, \texttt{closed\allowbreak{}Ball\allowbreak{}Set} at \leanline{371}, \texttt{blown\allowbreak{}Up\allowbreak{}Cycle\allowbreak{}Graph} at \leanline{376}, \texttt{complete\allowbreak{}Bipartite\allowbreak{}Reg\allowbreak{}Graph} at \leanline{381}, \texttt{hamming\allowbreak{}Ball\allowbreak{}Graph} at \leanline{386}, \texttt{Is\allowbreak{}KLocal\allowbreak{}Hypercube} at \leanline{392}, \texttt{Is\allowbreak{}Bounded\allowbreak{}Linear\allowbreak{}Independent} at \leanline{398}, and \texttt{f2Cayley\allowbreak{}Graph} at \leanline{403}). Points and lines of $\mathrm{PG}(2, F)$ are represented without quotients by triples $(x_0, x_1, x_2) \in F^3$ whose first nonzero coordinate is $1$, with bipartite incidence between $(\mathrm{false}, p)$ and $(\mathrm{true}, \ell)$ when $p_0 \ell_0 + p_1 \ell_1 + p_2 \ell_2 = 0$. The infinite $n$-regular tree $T_n$ has vertex set consisting of lists over $[n]$ with no two equal adjacent entries, root $[\,]$, and edges $\{u, a :: u\}$. For any graph $G$, $B_G(v, k) = \{u \in V : \mathrm{edist}_G(v, u) \le k\}$ (using $\mathrm{edist}_G$ so unreachable vertices are excluded even at $k = 0$). The blown-up cycle $C_{2 k}[\overline{K}_r]$ on $[2 k] \times [r]$ joins $(i, a)$ to $((i \pm 1) \bmod 2 k, b)$; $K_{n, n}$ on $\{\mathrm{false}, \mathrm{true}\} \times [n]$ joins opposite sides; and $G$ is a \emph{$k$-local $n$-hypercube} if for every $v \in V$ the induced subgraph $G[B_G(v, k)]$ is isomorphic to the radius-$k$ Hamming ball on $\{s \subseteq [n] : |s| \le k\}$ via an isomorphism sending $v$ to $\emptyset$. A family $g : [n] \to \mathbb{F}_2^m$ is \emph{$t$-wise linearly independent} if $\sum_{i \in S} g(i) \neq 0$ for every nonempty $S \subseteq [n]$ with $|S| \le t$, and $\mathrm{Cay}(\mathbb{F}_2^m, g)$ joins $x$ to $x + g(i)$ for $i \in [n]$.
+\end{itemize}
+
+\section{Five-Term Hashimoto Calculus and Directed-Edge Expander Mixing}
+
+The key algebraic observation of this section is that a single set of eight incidence relations governs both finite $n$-regular simple graphs and arbitrary $2 r$-regular Schreier permutation multigraphs (with loops and parallel edges), yielding in one stroke the exact five-term matrix-power expansion of $H^m$, the spherical distance-$k$ projection $B_k(A_G)$, and the multigraph Bass--Ihara trace formula needed in Section 5.
+
+\begin{theorem}[Five-term Hashimoto calculus, girth projection, and multigraph Bass--Ihara trace; \texttt{hashimoto\string_\allowbreak{}five\string_\allowbreak{}term\string_\allowbreak{}and\string_\allowbreak{}bass\string_\allowbreak{}ihara} at \leanline{1684}]
+\leavevmode
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item Let $G = (V, E)$ be a finite $n$-regular simple graph with $q = n - 1$, $A = A_G$, and $(T, S, J, H)$ as in (4). Then:
+\begin{itemize}[leftmargin=1.6em]
+\item (Incidence algebra) $H = S T^{\mathsf{T}} - J$, $T^{\mathsf{T}} T = S^{\mathsf{T}} S = n I_V$, $T^{\mathsf{T}} S = S^{\mathsf{T}} T = A$, $J T = S$, $J S = T$, and $J^2 = I_{\vec{E}(G)}$ (with $J^{\mathsf{T}} = J$).
+\item (Five-term power identity) For every integer $m \ge 1$ (with $V_{q, r} = 0$ for $r < 0$),
+\begin{equation}
+H^m = S V_{q, m - 1}(A) T^{\mathsf{T}} - T V_{q, m - 2}(A) T^{\mathsf{T}} - S V_{q, m - 2}(A) S^{\mathsf{T}} + T V_{q, m - 3}(A) S^{\mathsf{T}} + (-1)^m J^m. \tag{5}
+\end{equation}
+\item (Spherical projection) For every $k \ge 1$, $T^{\mathsf{T}} H^{k - 1} S = B_{n, k}(A)$.
+\item (Distance-$k$ indicator and Moore bound) If moreover $k \ge 1$, $n \ge 2$, $V \neq \emptyset$, and $\mathrm{egirth}(G) > 2 k$, then $(B_{n, k}(A))_{x, y} = \mathbf{1}_{\mathrm{dist}_G(x, y) = k}$ for all $x, y \in V$, every pair $(x, y)$ at distance $k$ admits a unique $x' \in N_G(x)$ with $\mathrm{dist}_G(x', y) = k - 1$, every $k$-sphere has exact size $|\{y \in V : \mathrm{dist}_G(x, y) = k\}| = n (n - 1)^{k - 1}$, and $|V| \ge 1 + n \sum_{j = 0}^{k - 1} (n - 1)^j$.
+\end{itemize}
+\item For all integers $r \ge 1$, $N \ge 0$, and $m \ge 1$, and every $\pi \in \mathrm{Perm}([N])^r$,
+\begin{equation}
+\mathrm{Tr}(H_\pi^{2 m}) = (2 r - 2) N + \mathrm{Tr}\bigl(T_{2 r - 1, 2 m}(A_\pi)\bigr). \tag{6}
+\end{equation}
+\end{enumerate}
+
+\end{theorem}
+
+\begin{proof}
+Consider any finite index sets $E, V$, scalar $d \in \mathbb{R}$ ($q = d - 1$), and matrices $A \in \mathbb{R}^{V \times V}$, $T, S \in \mathbb{R}^{E \times V}$, $J, H \in \mathbb{R}^{E \times E}$ satisfying the eight relations of (1) together with $J^{\mathsf{T}} = J$. From $V_{q, 0} = 1$, $V_{q, 1} = X$, and $V_{q, r + 2} = U_{q, r + 2} + V_{q, r}$, induction on $r \ge 0$ gives the parity-shifted recurrence $X V_{q, r + 1} - q V_{q, r} = V_{q, r + 2} - \mathbf{1}_{2 \mid r}$, which extends to all integers $r \ge -2$ as $X V_{q, r} - q V_{q, r - 1} = V_{q, r + 1} - \mathbf{1}_{r + 1 \ge 0 \wedge 2 \mid (r + 1)}$. We verify (5) by induction on $m \ge 1$. For $m = 1$, (5) reduces to $H = S T^{\mathsf{T}} - J$. Assuming (5) for $m \ge 1$, left-multiply by $H = S T^{\mathsf{T}} - J$. Using $T^{\mathsf{T}} S = A$, $T^{\mathsf{T}} T = d I_V = (q + 1) I_V$, $J S = T$, and $J T = S$, we obtain
+\[
+(S T^{\mathsf{T}} - J)\bigl(S V_{q, m - 1}(A) T^{\mathsf{T}} - T V_{q, m - 2}(A) T^{\mathsf{T}}\bigr) = S\bigl(A V_{q, m - 1}(A) - q V_{q, m - 2}(A)\bigr) T^{\mathsf{T}} - T V_{q, m - 1}(A) T^{\mathsf{T}},
+\]
+
+and identically with $(m - 1, m - 2, T^{\mathsf{T}})$ replaced by $(m - 2, m - 3, S^{\mathsf{T}})$, while $(S T^{\mathsf{T}} - J)(-1)^m J^m = (-1)^m S T^{\mathsf{T}} J^m + (-1)^{m + 1} J^{m + 1}$. By the parity-shifted recurrence, when $m$ is even ($J^m = I_E$), the residual $-S T^{\mathsf{T}}$ from $A V_{q, m - 1}(A) - q V_{q, m - 2}(A) = V_{q, m}(A) - I_V$ cancels $+(-1)^m S T^{\mathsf{T}} J^m = +S T^{\mathsf{T}}$; when $m$ is odd ($J^m = J$ and $T^{\mathsf{T}} J = (J T)^{\mathsf{T}} = S^{\mathsf{T}}$), the residual $+S S^{\mathsf{T}}$ from $-(A V_{q, m - 2}(A) - q V_{q, m - 3}(A)) = -V_{q, m - 1}(A) + I_V$ cancels $+(-1)^m S T^{\mathsf{T}} J = -S S^{\mathsf{T}}$. This closes the induction and proves (5).
+
+For the spherical projection, left-multiplication gives $T^{\mathsf{T}} H = T^{\mathsf{T}}(S T^{\mathsf{T}} - J) = A T^{\mathsf{T}} - S^{\mathsf{T}}$ and $S^{\mathsf{T}} H = S^{\mathsf{T}}(S T^{\mathsf{T}} - J) = d T^{\mathsf{T}} - T^{\mathsf{T}} = q T^{\mathsf{T}}$. Thus $T^{\mathsf{T}} H^0 S = A = B_{d, 1}(A)$, $T^{\mathsf{T}} H S = (A T^{\mathsf{T}} - S^{\mathsf{T}}) S = A^2 - d I_V = B_{d, 2}(A)$, and for $r \ge 0$, $T^{\mathsf{T}} H^{r + 2} S = A (T^{\mathsf{T}} H^{r + 1} S) - q (T^{\mathsf{T}} H^r S)$, matching the recurrence of $B_{d, r + 3}(A)$.
+
+When $|E| = d |V|$ and $m \ge 1$, applying cyclicity of trace $\mathrm{Tr}(X Y) = \mathrm{Tr}(Y X)$ to (5) at even exponent $2 m$ (where $(-1)^{2 m} J^{2 m} = I_E$ and $\mathrm{Tr}(I_E) = d |V| = (d - 2) |V| + \mathrm{Tr}(2 I_V)$) yields
+\[
+\mathrm{Tr}(H^{2 m}) = (d - 2) |V| + \mathrm{Tr}\bigl(A V_{q, 2 m - 1}(A) - 2 d V_{q, 2 m - 2}(A) + A V_{q, 2 m - 3}(A) + 2 I_V\bigr).
+\]
+
+For $m = 1$, $X^2 - 2 d + 2 = X^2 - 2 q = T_{q, 2}$; for $m \ge 2$, substituting $X V_{q, 2 m - 1} = V_{q, 2 m} - 1 + q V_{q, 2 m - 2}$, $X V_{q, 2 m - 3} = V_{q, 2 m - 2} - 1 + q V_{q, 2 m - 4}$, and $2 d = 2 q + 2$ collapses the polynomial to $(V_{q, 2 m} - V_{q, 2 m - 2}) - q (V_{q, 2 m - 2} - V_{q, 2 m - 4}) = U_{q, 2 m} - q U_{q, 2 m - 2} = T_{q, 2 m}$.
+
+Both concrete settings satisfy the eight abstract relations: on an $n$-regular simple graph $G$, $(S T^{\mathsf{T}})_{e_1, e_2} = \mathbf{1}_{e_{1, 2} = e_{2, 1}}$ and subtracting $J$ removes precisely the backtracking transition $e_2 = (e_{1, 2}, e_{1, 1})$, while $n$-regularity gives $T^{\mathsf{T}} T = S^{\mathsf{T}} S = n I_V$; on a permutation multigraph $\pi \in \mathrm{Perm}([N])^r$ with $E = [N] \times \Sigma_r$, $d = 2 r$, $|E| = 2 r N$, $T_{(u, p), w} = \mathbf{1}_{u = w}$, $S_{(u, p), w} = \mathbf{1}_{\mathrm{step}_\pi(u, p) = w}$, and $J_{(u, p), e_2} = \mathbf{1}_{e_2 = (\mathrm{step}_\pi(u, p), \overline{p})}$, the identity $\mathrm{step}_\pi(\mathrm{step}_\pi(u, p), \overline{p}) = u$ makes $(u, p) \mapsto (\mathrm{step}_\pi(u, p), \overline{p})$ an involution, verifying all eight relations (even when $\pi_j$ has fixed points or coincides with $\pi_{j'}^{\pm 1}$) and proving (6).
+
+Finally, on a finite $n$-regular simple graph $G$, direct induction on $k \ge 1$ identifies $(T^{\mathsf{T}} H^{k - 1} S)_{x, y}$ with the number of length-$k$ non-backtracking walks $f : \{0, \dots, k\} \to V$ from $x$ to $y$ ($f(i + 2) \neq f(i)$). Suppose $\mathrm{egirth}(G) > 2 k$. Any non-backtracking walk of length $\ell \le 2 k$ is vertex-injective (the earliest repeated vertex $f(a) = f(b)$ with $a < b$ has $b - a \ge 3$ by looplessness and non-backtracking, producing a simple cycle of length $b - a \le \ell < \mathrm{egirth}(G)$). Moreover, if $f_1, f_2$ are non-backtracking walks of lengths $\ell_1, \ell_2 \le k$ between the same endpoints $x$ and $y$, then $\ell_1 = \ell_2$ and $f_1 = f_2$: otherwise let $d$ be the last index of their common prefix ($f_1(d) = f_2(d)$, $f_1(d + 1) \neq f_2(d + 1)$) and let $p > d$ be minimal such that $f_1(p) = f_2(q)$ for some $q > d$; concatenating $f_1[d \dots p]$ with the reverse of $f_2[d \dots q]$ forms a simple cycle of length $(p - d) + (q - d) \in [3, 2 k]$, contradicting $\mathrm{egirth}(G) > 2 k$. Since every shortest path is non-backtracking, $(B_{n, k}(A))_{x, y} = 1$ if $\mathrm{dist}_G(x, y) = k$ and $0$ otherwise, and the first step $x' = f(1)$ is unique. Summing row $x$ gives $|\{y : \mathrm{dist}_G(x, y) = k\}| = (B_{n, k}(A) \mathbf{1}_V)_x = B_{n, k}(n) = n (n - 1)^{k - 1}$, and summing over the disjoint spheres of radii $0, 1, \dots, k$ around any $x_0 \in V$ gives the Moore bound.
+\end{proof}
+
+We now pass from exact polynomial identities to mean-zero $\ell_2$ operator-norm and mixing bounds.
+
+\begin{theorem}[Hashimoto operator-norm bounds and two-sided expander mixing; \texttt{hashimoto\string_\allowbreak{}spectral\string_\allowbreak{}norm\string_\allowbreak{}and\string_\allowbreak{}mixing} at \leanline{2584}]
+Let $G = (V, E)$ be a finite nonempty $n$-regular simple graph with $n \ge 3$, let $q = n - 1$, and suppose $\mathrm{HasSpectralBound}(G, \Lambda)$ holds for some $\Lambda \ge 2 \sqrt{q}$. Put $\rho = \rho(q, \Lambda) = (\Lambda + \sqrt{\Lambda^2 - 4 q}) / 2$. Then:
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item $\sqrt{q} \le \rho \le \Lambda$, with $\rho = \sqrt{q}$ when $\Lambda = 2 \sqrt{q}$.
+\item For every $k \ge 1$ and every $v : V \to \mathbb{R}$ with $\sum_{x \in V} v(x) = 0$, $\|B_{n, k}(A_G) v\|_2 \le 2 (k + 1) \rho^k \|v\|_2$.
+\item For every $k \ge 1$ and every $w : \vec{E}(G) \to \mathbb{R}$ with $\sum_{e \in \vec{E}(G)} w(e) = 0$, $\|H^{k - 1} w\|_2 \le 11 k \rho^k \|w\|_2$.
+\item For every $k \ge 1$ with $\mathrm{egirth}(G) > 2 k$ and all $A, B \subseteq V$,
+\begin{equation}
+\left|E_k(A, B) - \frac{n q^{k - 1} |A| |B|}{|V|}\right| \le 2 (k + 1) \rho^k \sqrt{|A| |B|}. \tag{7}
+\end{equation}
+\item For every $k \ge 1$ and all $S_A, S_B \subseteq \vec{E}(G)$,
+\begin{equation}
+\left|\sum_{e_1 \in S_A} \sum_{e_2 \in S_B} (H^{k - 1})_{e_1, e_2} - \frac{q^{k - 1} |S_A| |S_B|}{n |V|}\right| \le 11 k \rho^k \sqrt{|S_A| |S_B|}. \tag{8}
+\end{equation}
+\end{enumerate}
+
+\end{theorem}
+
+\begin{proof}
+Since $q \ge 2 > 0$ and $\Lambda \ge 2 \sqrt{q}$, we have $0 \le \sqrt{\Lambda^2 - 4 q} \le \Lambda$, immediately giving (1). For any $\lambda \in \mathbb{R}$ with $|\lambda| \le \Lambda$, we factor $z^2 - \lambda z + q = (z - \alpha)(z - \beta)$ in $\mathbb{C}$: if $|\lambda| \le 2 \sqrt{q}$, take $\alpha, \beta = (\lambda \pm i \sqrt{4 q - \lambda^2}) / 2$, which satisfy $|\alpha| = |\beta| = \sqrt{q} \le \rho$; if $2 \sqrt{q} < |\lambda| \le \Lambda$, take $\alpha, \beta = \mathrm{sgn}(\lambda) (|\lambda| \pm \sqrt{\lambda^2 - 4 q}) / 2 \in \mathbb{R}$, which satisfy $|\beta| \le |\alpha| \le (\Lambda + \sqrt{\Lambda^2 - 4 q}) / 2 = \rho$. In both regimes $\alpha + \beta = \lambda$, $\alpha \beta = q$, and induction on $r$ gives $U_{q, r}(\alpha + \beta) = \sum_{j = 0}^r \alpha^j \beta^{r - j}$, whence $|U_{q, r}(\lambda)| \le (r + 1) \rho^r$. Because $\rho^2 \ge q \ge 2$, summing along $V_{q, r}$ gives
+\[
+|V_{q, r}(\lambda)| \le \sum_{j = 0}^{\lfloor r / 2 \rfloor} (r - 2 j + 1) \rho^{r - 2 j} \le (r + 1) \rho^r \sum_{j = 0}^{\lfloor r / 2 \rfloor} 2^{-j} \le 2 (r + 1) \rho^r.
+\]
+
+Similarly, $B_{n, 1} = U_{q, 1}$ and $B_{n, r + 2} = U_{q, r + 2} - U_{q, r}$ (verified by induction), so $|B_{n, k}(\lambda)| \le 2 (k + 1) \rho^k$ for all $k \ge 1$.
+
+To transfer scalar bounds to mean-zero vectors without assuming connectedness (so $n$ may have multiplicity greater than $1$ in $A_G$), consider the deflated real symmetric matrix $A_0 = A_G - (n / |V|) \mathbf{1} \mathbf{1}^{\mathsf{T}}$. We have $A_0 \mathbf{1}_V = 0$ and $A_0 u = A_G u \perp \mathbf{1}_V$ for every $u \perp \mathbf{1}_V$, so $|\langle x, A_0 x \rangle| \le \Lambda \|x\|_2^2$ for \emph{every} $x \in \mathbb{R}^V$, every eigenvalue $\lambda_i$ of $A_0$ lies in $[-\Lambda, \Lambda]$, and $P(A_G) v = P(A_0) v$ for every $P \in \mathbb{R}[X]$ and $v \perp \mathbf{1}_V$. Expanding $v$ in an orthonormal eigenbasis of $A_0$ gives $\|P(A_G) v\|_2 \le (\max_{|\lambda| \le \Lambda} |P(\lambda)|) \|v\|_2$, proving (2) and controlling $\|V_{q, r}(A_G) u\|_2 \le 2 (r + 1) \rho^r \|u\|_2$ on $\mathbf{1}_V^{\perp}$.
+
+For (3), the case $k = 1$ is immediate from $1 \le 11 \rho$. Assume $k \ge 2$ and put $m = k - 1 \ge 1$. From $T^{\mathsf{T}} T = S^{\mathsf{T}} S = n I_V$ and $J^{\mathsf{T}} J = J^2 = I_{\vec{E}(G)}$, we have $\|T u\|_2 = \|S u\|_2 = \sqrt{n} \|u\|_2$, $\|T^{\mathsf{T}} w\|_2 \le \sqrt{n} \|w\|_2$, $\|S^{\mathsf{T}} w\|_2 \le \sqrt{n} \|w\|_2$, and $\|J^m w\|_2 = \|w\|_2$. Moreover, for $w \perp \mathbf{1}_{\vec{E}(G)}$, both $T^{\mathsf{T}} w$ and $S^{\mathsf{T}} w$ lie in $\mathbf{1}_V^{\perp}$ since $T \mathbf{1}_V = S \mathbf{1}_V = \mathbf{1}_{\vec{E}(G)}$. Applying the triangle inequality to (5) and using $n \le (3 / 2) q \le (3 / 2) \rho^2$ (as $n \ge 3$) yields four non-backtracking terms bounded respectively by $3 k \rho^k \|w\|_2$ (from $r = k - 2$), $5 k \rho^k \|w\|_2$ (from the two $r = k - 3$ terms, since $6 \le 5 \sqrt{2} \le 5 \rho$), $2 k \rho^k \|w\|_2$ (from $r = k - 4$, since $3 \le 4 \le 2 \rho^2$), and $k \rho^k \|w\|_2$ (from $(-1)^m J^m$, since $1 \le k \rho^k$), summing to $(3 + 5 + 2 + 1) k \rho^k \|w\|_2 = 11 k \rho^k \|w\|_2$.
+
+Finally, for any matrix $M \in \mathbb{R}^{\alpha \times \alpha}$ with constant row and column sums $c$ and mean-zero operator norm at most $K$, writing $f_A = \mathbf{1}_A - (|A| / |\alpha|) \mathbf{1}$ and $f_B = \mathbf{1}_B - (|B| / |\alpha|) \mathbf{1}$ gives $\sum_{x \in A, y \in B} M_{x, y} - c |A| |B| / |\alpha| = \langle f_A, M f_B \rangle$, whose absolute value is at most $K \|f_A\|_2 \|f_B\|_2 \le K \sqrt{|A| |B|}$ since $\|f_A\|_2^2 = |A|(1 - |A| / |\alpha|) \le |A|$. Applying this to $M = B_{n, k}(A_G)$ ($c = n q^{k - 1}$, $K = 2 (k + 1) \rho^k$) gives (7), and applying it to $M = H^{k - 1}$ ($|\vec{E}(G)| = \mathrm{Tr}(T^{\mathsf{T}} T) = n |V|$, $H \mathbf{1} = H^{\mathsf{T}} \mathbf{1} = q \mathbf{1}$, $c = q^{k - 1}$, $K = 11 k \rho^k$) gives (8).
+\end{proof}
+
+\section{Spectral Lower Bounds for Chopping and Communication}
+
+\subsection{Terminal-Rectangle Area Inequalities}
+
+\begin{theorem}[Spectral terminal-rectangle bounds; \texttt{terminal\string_\allowbreak{}rectangle\string_\allowbreak{}area\string_\allowbreak{}bounds} at \leanline{2929}]
+Let $G = (V, E)$ be a finite nonempty $n$-regular simple graph with $n \ge 3$, $k \ge 1$, $\mathrm{egirth}(G) > 2 k$, and $\mathrm{HasSpectralBound}(G, \Lambda)$ for $\Lambda \ge 2 \sqrt{q}$, where $q = n - 1$ and $\rho = \rho(q, \Lambda)$. For all $A, B \subseteq V$:
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item (Two-sided terminal) If $A$ and $B$ are nonempty and $(A, B)$ is two-sided terminal, then $|A| |B| < 225 k^2 (\rho / q)^{2 k} |V|^2$.
+\item (Ramanujan specialization) If $\Lambda = 2 \sqrt{q}$, $A$ and $B$ are nonempty, and $(A, B)$ is two-sided terminal, then $|A| |B| < 225 k^2 q^{-k} |V|^2$.
+\item (One-sided terminal) If $(A, B)$ is one-sided terminal, then $|A| |B| \le 225 k^2 n (\rho / q)^{2 k} |V|^2$.
+\item (Distance-$k$-avoiding) If $E_k(A, B) = 0$, then $|A| |B| \le 4 (k + 1)^2 (\rho / q)^{2 k} |V|^2$.
+\end{enumerate}
+
+\end{theorem}
+
+\begin{proof}
+For (1), choose witness functions $f_A : A \to V$ and $f_B : B \to V$ from (3), and form the oriented-edge sets
+\begin{equation}
+S_A = \{(x, f_A(x)) : x \in A\} \subseteq \vec{E}(G), \qquad S_B = \{(f_B(y), y) : y \in B\} \subseteq \vec{E}(G). \tag{9}
+\end{equation}
+
+Projection onto the tail (respectively head) shows $|S_A| = |A|$ and $|S_B| = |B|$. Take any $(x, y) \in A \times B$ with $\mathrm{dist}_G(x, y) = k$, and let $x = v_0, v_1, \dots, v_k = y$ be its unique length-$k$ non-backtracking geodesic. By Theorem 3.1(1) applied to $(x, y)$ and to $(y, x)$, uniqueness of distance-reducing neighbors forces $v_1 = f_A(x)$ and $v_{k - 1} = f_B(y)$, so the directed-edge chain $(v_0, v_1), (v_1, v_2), \dots, (v_{k - 1}, v_k)$ contributes at least $1$ to $(H^{k - 1})_{(x, f_A(x)), (f_B(y), y)}$ (including at $k = 1$, where $(x, f_A(x)) = (x, y) = (f_B(y), y)$ and $H^0 = I$). Since all entries of $H^{k - 1}$ are nonnegative and $(x, y) \mapsto ((x, f_A(x)), (f_B(y), y))$ is injective on $A \times B$, combining (7) and (8) gives
+\begin{equation}
+\begin{aligned}
+\frac{n q^{k - 1} |A| |B|}{|V|} - 2 (k + 1) \rho^k \sqrt{|A| |B|} &\le E_k(A, B) \le \sum_{e_1 \in S_A} \sum_{e_2 \in S_B} (H^{k - 1})_{e_1, e_2} \\
+&\le \frac{q^{k - 1} |A| |B|}{n |V|} + 11 k \rho^k \sqrt{|A| |B|}. \end{aligned} \tag{10}
+\end{equation}
+
+Since $n \ge 3$, $n - 1 / n > n - 1 = q$, and since $k \ge 1$, $2 (k + 1) + 11 k = 13 k + 2 \le 15 k$. Rearranging (10) with $P = |A| |B| > 0$ yields $q^k P / |V| < (n - 1 / n) q^{k - 1} P / |V| \le 15 k \rho^k \sqrt{P}$; dividing by $q^k \sqrt{P} > 0$ and squaring gives $P < 225 k^2 (\rho / q)^{2 k} |V|^2$. Part (2) follows immediately from $\rho(q, 2 \sqrt{q}) = \sqrt{q}$, which gives $(\rho / q)^{2 k} = q^{-k}$.
+
+For (3), we may assume $A, B \neq \emptyset$. Keep $S_A = \{(x, f_A(x)) : x \in A\}$ ($|S_A| = |A|$) and replace $S_B$ by all oriented edges entering $B$, $S_B = \{e \in \vec{E}(G) : e_2 \in B\}$, which has $|S_B| = n |B|$ by $n$-regularity. Every $(x, y) \in A \times B$ with $\mathrm{dist}_G(x, y) = k$ still contributes at least $1$ to $(H^{k - 1})_{(x, f_A(x)), (v_{k - 1}, y)}$, and the upper main term in (8) becomes $q^{k - 1} |A| (n |B|) / (n |V|) = q^{k - 1} |A| |B| / |V|$. Subtracting from $n q^{k - 1} |A| |B| / |V|$ leaves exact main term $(n - 1) q^{k - 1} P / |V| = q^k P / |V| \le (2 (k + 1) + 11 k \sqrt{n}) \rho^k \sqrt{P} \le 15 k \sqrt{n} \rho^k \sqrt{P}$, and squaring yields (3). For (4), setting $E_k(A, B) = 0$ in (7) and using $q^k \le n q^{k - 1}$ gives $q^k P / |V| \le 2 (k + 1) \rho^k \sqrt{P}$, and squaring closes the proof.
+\end{proof}
+
+Note that on a Ramanujan graph ($\rho = \sqrt{q}$), the one-sided bound (3) loses only a single factor of $n$ relative to (2), so even requiring \emph{Alice alone} to output a valid step toward $y$ already enforces an $\Omega_d(k \log_2 n)$ lower bound for every $k \ge 2$.
+
+\subsection{Chopping, Alternating, Binary, and Asymmetric Two-Round Lower Bounds}
+
+\begin{theorem}[Chopping game and deterministic protocol lower bounds; \texttt{spectral\string_\allowbreak{}chopping\string_\allowbreak{}and\string_\allowbreak{}protocol\string_\allowbreak{}lower\string_\allowbreak{}bounds} at \leanline{3535}]
+Under the hypotheses of Theorem 4.1:
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item Every $d$-round $L$-bit protocol $P$ solving the distance-$k$ relation on $G$ induces a winning partitioning strategy $\mathrm{Part}^{G, = k}_{d, 2^{L + 1} - 1}(V, V)$.
+\item For all $d \ge 0$, $m \ge 1$, and $A, B \subseteq V$, $\mathrm{Part}^{G, = k}_{d, m}(A, B)$ implies $\mathrm{Chop}^{G, = k}_{d, m}(A, B)$.
+\item For all $d, m \in \mathbb{N}$, $\mathrm{Chop}^{G, = k}_{d, m}(V, V)$ implies $(q / \rho)^{2 k} < 225 k^2 m^d$.
+\item For every $d$-round $L$-bit protocol $P$ solving the distance-$k$ relation on $G$ (either Alice-first or Bob-first), $(q / \rho)^{2 k} < 225 k^2 (2^{L + 1} - 1)^d$.
+\item For every adaptive binary protocol tree $T$ solving the distance-$k$ relation on $G$, $(q / \rho)^{2 k} < 225 k^2 \cdot 2^{\mathrm{depth}(T)}$.
+\item For every asymmetric two-round $(M_1, M_2)$ protocol $P$ solving the distance-$k$ relation on $G$, $(q / \rho)^{2 k} < (4 k + 2) M_1$, independent of $M_2$.
+\end{enumerate}
+
+\end{theorem}
+
+\begin{proof}
+Define $\mathrm{enc} : \{0, 1\}^* \to \mathbb{N}$ by $\mathrm{enc}([\,]) = 0$, $\mathrm{enc}(0 :: t) = 1 + 2 \, \mathrm{enc}(t)$, and $\mathrm{enc}(1 :: t) = 2 + 2 \, \mathrm{enc}(t)$. Then $\mathrm{enc}$ is injective and maps $\{0, 1\}^{\le L}$ into $\{0, \dots, 2^{L + 1} - 2\}$. Given $P$ solving the distance-$k$ relation, backward induction on $s \in \{0, \dots, d\}$ shows $\mathrm{Part}^{G, = k}_{s, 2^{L + 1} - 1}(U, W)$ whenever $\tau_{d - s}$ is constant (equal to $\tau$) on the rectangle corresponding to $(U, W)$: at $s = 0$, any vertex $x \in U$ having a distance-$k$ partner $y_0 \in W$ uses $\mathrm{out}_{A, P}(x, \tau)$ (or $\mathrm{out}_{B, P}$ according to the parity of $d$), while any vertex with no distance-$k$ partner in the opposite set picks an arbitrary neighbor (which exists since $n \ge 3$); at $s + 1$, partitioning $U$ by $u \mapsto \mathrm{enc}(\mathrm{send}_P(d - s - 1, u, \tau))$ fixes the next message on each nonempty fiber and swaps $(U, W)$, proving (1). For (2), $\mathrm{Part}^{G, = k}_{d, m}$ is downward monotone in both arguments, and any $m$-coloring $f : V \to [m]$ has a color class $A_i \subseteq A$ with $|A| \le m |A_i|$ by averaging.
+
+For (3), first observe that $(V, V)$ itself is not terminal: fixing $x_0 \in V$ and any candidate neighbor $x'$, since $n \ge 3 > 1$ we may pick a distinct neighbor $x'' \in N_G(x_0) \setminus \{x'\}$ and greedily extend $(x_0, x'')$ to a length-$k$ non-backtracking walk ending at $y$, which satisfies $\mathrm{dist}_G(x_0, y) = k$ and $\mathrm{dist}_G(x'', y) = k - 1$ by $\mathrm{egirth}(G) > 2 k$, contradicting uniqueness of $x'$. This rules out $m = 0$. For $m \ge 1$, having Duplicator retain the full set $B' = B$ at every round shows by induction on $r$ that for nonempty $A, B$, $\mathrm{Chop}^{G, = k}_{r, m}(A, B)$ implies $|A| |B| < 225 k^2 m^r (\rho / q)^{2 k} |V|^2$ via Theorem 4.1(1); setting $A = B = V$ and dividing by $(\rho / q)^{2 k} |V|^2$ gives (3). Part (4) follows from (1)--(3) for Alice-first protocols, and for Bob-first protocols by swapping $(\mathrm{out}_A, \mathrm{out}_B)$ and using symmetry of $\mathrm{dist}_G$.
+
+For (5), structural induction on $T$ decomposes $V \times V$ into at most $2^{\mathrm{depth}(T)}$ leaf rectangles $U_i \times W_i$ with $\sum_i |U_i| |W_i| = |V|^2 > 0$, each two-sided terminal; applying Theorem 4.1(1) to every nonempty leaf rectangle gives $|V|^2 < 2^{\mathrm{depth}(T)} \cdot 225 k^2 (\rho / q)^{2 k} |V|^2$.
+
+For (6), choose $a \in [M_1]$ maximizing the size of the first-message fiber $C_a = \{x \in V : \mathrm{msg}_{A, P}(x) = a\}$, so $|C_a| \ge |V| / M_1 > 0$. Consider the order-$2 k$ spherical matrix $M = B_{n, 2 k}(A_G) = T^{\mathsf{T}} H^{2 k - 1} S$. Although $\mathrm{egirth}(G)$ need only exceed $2 k$ (not $4 k$), every entry $M_{z_1, z_2}$ still counts length-$2 k$ non-backtracking walks from $z_1$ to $z_2$. We claim $M_{z_1, z_2} = 0$ for all $z_1, z_2 \in C_a$: if $f : \{0, \dots, 2 k\} \to V$ were a length-$2 k$ non-backtracking walk from $z_1$ to $z_2$, putting $y = f(k)$, the two length-$k$ non-backtracking halves $y = f(k), f(k - 1), \dots, f(0) = z_1$ and $y = f(k), f(k + 1), \dots, f(2 k) = z_2$ would yield $\mathrm{dist}_G(z_1, y) = \mathrm{dist}_G(z_2, y) = k$ (using only $\mathrm{egirth}(G) > 2 k$) and force both $f(k - 1)$ and $f(k + 1)$ to equal Bob's single output $\mathrm{out}_{B, P}(y, a)$, contradicting the non-backtracking condition $f(k + 1) \neq f(k - 1)$. Applying Theorem 3.2(2) at order $2 k$ (row sum $n q^{2 k - 1} > q^{2 k}$, mean-zero operator norm $2 (2 k + 1) \rho^{2 k} = (4 k + 2) \rho^{2 k}$) to $\mathbf{1}_{C_a}^{\mathsf{T}} M \mathbf{1}_{C_a} = 0$ gives
+\[
+\frac{q^{2 k} |C_a|^2}{|V|} < \frac{n q^{2 k - 1} |C_a|^2}{|V|} \le (4 k + 2) \rho^{2 k} |C_a|,
+\]
+
+so $(q / \rho)^{2 k} < (4 k + 2) |V| / |C_a| \le (4 k + 2) M_1$.
+\end{proof}
+
+\subsection{Distributional, Public-Coin Randomized, and Nondeterministic Bounds}
+
+\begin{theorem}[Distributional, randomized, and nondeterministic cover bounds; \texttt{distributional\string_\allowbreak{}randomized\string_\allowbreak{}and\string_\allowbreak{}nondeterministic\string_\allowbreak{}bounds} at \leanline{3965}]
+Under the hypotheses of Theorem 4.1:
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item (Uniform distributional accuracy) For every deterministic binary protocol tree $T$ on $V$, the number of distance-$k$ pairs $(x, y) \in V^2$ solved by $T$ is at most
+\begin{equation}
+\left(\frac{1}{n^2} + 11 k \sqrt{2^{\mathrm{depth}(T)}} \left(\frac{\rho}{q}\right)^k\right) E_k(V, V). \tag{11}
+\end{equation}
+\item (Public-coin randomized lower bound) For every $C \in \mathbb{N}$, every $\varepsilon \in \mathbb{R}$ with $1 - \varepsilon - 1 / n^2 > 0$, every finite nonempty coin space $\Omega$, and every public-coin protocol $R : \Omega \to \mathrm{BinaryGraphProtocol}(V)$ of cost at most $C$ and worst-case error at most $\varepsilon$,
+\begin{equation}
+\left(\frac{1 - \varepsilon - 1 / n^2}{11 k}\right)^2 \left(\frac{q}{\rho}\right)^{2 k} \le 2^C. \tag{12}
+\end{equation}
+\item (Nondeterministic terminal rectangle cover) Every cover of the distance-$k$ pairs of $G$ by $R$ two-sided terminal rectangles satisfies $(q / \rho)^{2 k} < 225 k^2 R$.
+\end{enumerate}
+
+\end{theorem}
+
+\begin{proof}
+For (1), decompose $V \times V$ into the $m \le 2^{\mathrm{depth}(T)}$ pairwise disjoint leaf rectangles $U_i \times W_i$ of $T$ with output rules $(f_{A, i}, f_{B, i})$ and $\sum_{i = 1}^m |U_i| |W_i| = |V|^2$. Restricting to $U_i' = \{x \in U_i : \{x, f_{A, i}(x)\} \in E\}$ and $W_i' = \{y \in W_i : \{y, f_{B, i}(y)\} \in E\}$ and applying (8) to the corresponding oriented-edge sets shows that $T$ solves at most $q^{k - 1} |U_i| |W_i| / (n |V|) + 11 k \rho^k \sqrt{|U_i| |W_i|}$ distance-$k$ pairs in $U_i \times W_i$. Summing over $i = 1, \dots, m$ and applying the Cauchy--Schwarz inequality $\sum_{i = 1}^m \sqrt{|U_i| |W_i|} \le \sqrt{m} |V| \le \sqrt{2^{\mathrm{depth}(T)}} |V|$ gives total solved pairs at most
+\[
+\frac{q^{k - 1} |V|}{n} + 11 k \rho^k \sqrt{2^{\mathrm{depth}(T)}} |V| \le \left(\frac{1}{n^2} + 11 k \sqrt{2^{\mathrm{depth}(T)}} \left(\frac{\rho}{q}\right)^k\right) n q^{k - 1} |V|,
+\]
+
+where the second term used $q = n - 1 \le n$ and $E_k(V, V) = n q^{k - 1} |V|$ (Theorem 3.1(1)).
+
+For (2), double-counting pairs $(\omega, (x, y))$ over $\Omega \times \{(x, y) : \mathrm{dist}_G(x, y) = k\}$ bounds the sum from below by $(1 - \varepsilon) |\Omega| E_k(V, V)$ and from above by $|\Omega| (1 / n^2 + 11 k \sqrt{2^C} (\rho / q)^k) E_k(V, V)$ via (1). Canceling $|\Omega| E_k(V, V) > 0$, rearranging, and squaring gives (12).
+
+For (3), let $\{(A_i, B_i)\}_{i = 0}^{R - 1}$ cover all distance-$k$ pairs (so $R \ge 1$ since $E_k(V, V) > 0$). For each $i$ with $A_i, B_i \neq \emptyset$, Theorem 4.1(1) gives $|A_i| |B_i| < 225 k^2 (\rho / q)^{2 k} |V|^2$ and $\sqrt{|A_i| |B_i|} < 15 k (\rho / q)^k |V|$; substituting both bounds into the upper inequality of (10) and using $n q \ge 3 \cdot 2 = 6$ (so $225 / (n q) \le 37.5 < 60$) gives
+\[
+E_k(A_i, B_i) < (60 + 165) k^2 \frac{\rho^{2 k}}{q^k} |V| = 225 k^2 \frac{\rho^{2 k}}{q^k} |V|,
+\]
+
+which holds vacuously when $A_i$ or $B_i$ is empty. Summing over $i \in [R]$ yields $q^k |V| < n q^{k - 1} |V| = E_k(V, V) \le \sum_{i = 0}^{R - 1} E_k(A_i, B_i) < 225 k^2 R (\rho^{2 k} / q^k) |V|$, hence $(q / \rho)^{2 k} < 225 k^2 R$.
+\end{proof}
+
+\section{All-Degree High-Girth Spectral Expanders and Resolution of Conjecture 6.6}
+
+\subsection{Non-Backtracking Trace Method and Girth-Preserving Switchings}
+
+To instantiate Section 4 at \emph{every} sufficiently large integer degree $n$ with a completely self-contained proof, we analyze random $2 r$-regular Schreier permutation multigraphs $\pi = (\pi_0, \dots, \pi_{r - 1})$ drawn uniformly from $\mathrm{Perm}([N])^r$ at $m = 4 k$ and $N = (2 r)^{2 m} = (2 r)^{8 k}$. Choosing $N$ polynomial in $(2 r)^m$ simultaneously eliminates overlapping short cycles by the first moment and converts the non-backtracking expected trace bound into an adjacency spectral bound $O(n^{3 / 4})$ via Theorem 3.1(2), giving a polynomial gap $q / \rho = \Omega(n^{1 / 4})$ that suffices for all conclusions of Conjecture 1.1.
+
+\begin{theorem}[Cyclically reduced word count, Broder--Shamir trace expectation, and even-degree surgery; \texttt{broder\string_\allowbreak{}shamir\string_\allowbreak{}nonbacktracking\string_\allowbreak{}expectation} at \leanline{6175}]
+\leavevmode
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item For all integers $r \ge 1$ and $m \ge 1$, the number of cyclically reduced port words $w : [2 m] \to \Sigma_r$ equals $(2 r - 1)^{2 m} + (2 r - 1)$.
+\item For all integers $r \ge 32$ and $k \ge 1$, setting $m = 4 k$ and $N = (2 r)^{2 m}$, the uniform expectation over $\pi \in \mathrm{Perm}([N])^r$ satisfies
+\begin{equation}
+\mathbb{E}_\pi\bigl[\mathrm{Tr}(H_\pi^{2 m}) - (2 r - 1)^{2 m}\bigr] \le (2 r)^{3 m}, \tag{13}
+\end{equation}
+and there exists a $(2 r)$-regular simple graph $G_0$ on $[N]$ with $\mathrm{egirth}(G_0) > 2 k$ satisfying the bound $\mathrm{HasSpectralBound}(G_0, 3 (2 r)^{3 / 4} + 2)$.
+\end{enumerate}
+
+\end{theorem}
+
+\begin{proof}
+For (1), the number of cyclically reduced words of length $2 m$ is $\mathrm{Tr}(M^{2 m})$, where $M \in \mathbb{R}^{\Sigma_r \times \Sigma_r}$ has entries $M_{a, b} = \mathbf{1}_{b \neq \overline{a}}$, so $M = \mathbf{1} \mathbf{1}^{\mathsf{T}} - P_{\mathrm{inv}}$ with $P_{\mathrm{inv}}^2 = I$, $\mathbf{1} \mathbf{1}^{\mathsf{T}} P_{\mathrm{inv}} = P_{\mathrm{inv}} \mathbf{1} \mathbf{1}^{\mathsf{T}} = \mathbf{1} \mathbf{1}^{\mathsf{T}}$, and $(\mathbf{1} \mathbf{1}^{\mathsf{T}})^2 = (2 r) \mathbf{1} \mathbf{1}^{\mathsf{T}}$. By induction on $L \ge 1$, $M^L = (((2 r - 1)^L - (-1)^L) / (2 r)) \mathbf{1} \mathbf{1}^{\mathsf{T}} + (-1)^L P_{\mathrm{inv}}^L$. At $L = 2 m$, $M^{2 m} = (((2 r - 1)^{2 m} - 1) / (2 r)) \mathbf{1} \mathbf{1}^{\mathsf{T}} + I$, whose trace is $((2 r - 1)^{2 m} - 1) + 2 r = (2 r - 1)^{2 m} + (2 r - 1)$.
+
+For (2), put $n_0 = 2 r \ge 64$ and $q_0 = 2 r - 1$. Expanding $\mathrm{Tr}(H_\pi^{2 m})$ sums $\mathbb{P}_\pi[v_{2 m} = v_0]$ over all cyclically reduced words $w$ of length $2 m$ and starting vertices $v_0 \in [N]$, where $v_{t + 1} = \mathrm{step}_\pi(v_t, w_t)$. Exposing the trajectory step by step for $t = 0, \dots, 2 m - 1$ records a partial bijection of at most $t < 2 m$ pairs per coordinate $\pi_j$ and a visited set $V_t = \{v_0, \dots, v_t\}$ of size at most $2 m$. Whenever $(v_t, w_t)$ is not yet determined by the exposed pairs (a \emph{free} step), its image is uniformly distributed over at least $N - 2 m$ remaining targets; call such a free step a \emph{coincidence} if its image falls in $V_t$ (probability at most $2 m / (N - 2 m)$). Let $c$ be the number of coincidences along the $2 m$ steps:
+
+\begin{itemize}[leftmargin=1.8em]
+\item If $c = 0$, every step enters a fresh vertex outside $V_t$, and since $w$ is reduced no step can reuse a previously exposed half-edge, so $v_{2 m} \notin V_{2 m - 1}$ and $v_{2 m} \neq v_0$ (zero contribution).
+\item If $c \ge 2$, union-bounding over the first two coincidence indices $0 \le t_1 < t_2 < 2 m$ shows probability at most $\binom{2 m}{2} (2 m / (N - 2 m))^2 \le 8 m^4 / (N - 2 m)^2$ per pair $(w, v_0)$, contributing in total at most $2 n_0^{2 m} \cdot N \cdot 8 m^4 / (N - 2 m)^2 \le 64 m^4$ since $N = n_0^{2 m}$.
+\item If $c = 1$, let $t_1$ be the unique coincidence, so $v_0, \dots, v_{t_1}$ are pairwise distinct and $v_{t_1 + 1} = v_s$ for some $0 \le s \le t_1$. Every step $t > t_1$ must be forced inside the exposed graph on $V_{t_1}$ (otherwise the first free step leaves $V_{t_1}$ and all subsequent steps stay fresh outside $V_{t_1}$, precluding $v_{2 m} = v_0$). If $s > 0$, the exposed graph consists of the stem $v_0, \dots, v_s$ attached to a simple cycle on $\{v_s, \dots, v_{t_1}\}$; because $w$ is reduced, returning to $v_0$ forces the walk to traverse the stem back to $v_0$ arriving via $\overline{w_0}$, contradicting cyclic reducedness $w_0 \neq \overline{w_{2 m - 1}}$. Hence $s = 0$, the walk wraps around the simple cycle of length $p = t_1 + 1$ with $p \mid 2 m$, and $w$ is $p$-periodic, contributing at most $1 / (N - 2 m)$ per triple $(p, w, v_0)$. The primitive period $p = 2 m$ contributes $((q_0^{2 m} + q_0) N) / (N - 2 m)$, while proper divisors $p \le m$ contribute at most $m n_0^m N / (N - 2 m)$.
+\end{itemize}
+
+Subtracting $q_0^{2 m}$, the total expected excess is bounded by $O(m n_0^m + m^4)$, and in particular is strictly below $n_0^{3 m}$, proving (13).
+
+Next, $A_\pi$ is real symmetric with row sums $n_0$, so $\mathbf{1}_{[N]}$ is an eigenvector of eigenvalue $n_0$ with $T_{q_0, 2 m}(n_0) = q_0^{2 m} + 1$. On the remaining $N - 1$ eigenvalues $\lambda_2, \dots, \lambda_N$ (for eigenvectors orthogonal to $\mathbf{1}_{[N]}$), writing $\lambda = \alpha + \beta$ with $\alpha \beta = q_0$ yields $T_{q_0, 2 m}(\lambda) = \alpha^{2 m} + \beta^{2 m}$, which satisfies $T_{q_0, 2 m}(\lambda) \ge -2 q_0^m$ for $|\lambda| \le 2 \sqrt{q_0}$ and $T_{q_0, 2 m}(\lambda) \ge (|\lambda| / 2)^{2 m}$ for $|\lambda| > 2 \sqrt{q_0}$. Since $(n_0 - 2) N \ge 0$, Theorem 3.1(2) gives
+\begin{equation}
+S(\pi) := \sum_{i \ge 2 : |\lambda_i| > 2 \sqrt{q_0}} \left(\frac{|\lambda_i|}{2}\right)^{2 m} \le \bigl(\mathrm{Tr}(H_\pi^{2 m}) - q_0^{2 m}\bigr) + 2 N q_0^m, \tag{14}
+\end{equation}
+
+so $\mathbb{E}_\pi[S(\pi)] \le n_0^{3 m} + 2 n_0^{3 m} = 3 n_0^{3 m}$. By Markov's inequality, $S(\pi) \le 8 n_0^{3 m}$ fails with probability at most $3 / 8$; whenever $S(\pi) \le 8 n_0^{3 m}$, since $2 m = 8 k \ge 8$ and $(4 / 3)^8 = 65536 / 6561 > 8$, every nontrivial eigenvalue satisfies $|\lambda_i| \le (8 / 3) n_0^{3 / 4}$.
+
+Simultaneously, canonical short bad cycles of $\pi$ of lengths $1 \le \ell \le 2 k$ (capturing self-loops at $\ell = 1$, parallel half-edges at $\ell = 2$, and simple cycles of lengths $3 \le \ell \le 2 k$) have expected count at most $\sum_{\ell = 1}^{2 k} n_0^\ell N / (N - \ell) \le 4 n_0^{2 k}$ (exceeding $32 n_0^{2 k}$ with probability less than $1 / 8$), while connected bicyclic witnesses formed by two distinct short bad cycles sharing a vertex require two coincidences and have expected count $O(k^3 N n_0^{4 k} / (N - 4 k)^2) < 1 / 8$ since $N = n_0^{8 k}$. By the union bound ($3 / 8 + 1 / 8 + 1 / 8 = 5 / 8 < 1$), there exists $\pi$ with $\max_{i \ge 2} |\lambda_i| \le (8 / 3) n_0^{3 / 4}$, at most $32 n_0^{2 k}$ short bad cycles, and all distinct short bad cycles pairwise vertex-disjoint.
+
+For each distinct short bad cycle $C_i$, select a directed edge $u_i \xrightarrow{\pi_{j_i}} v_i$ on $C_i$ and a partner edge $x_i \xrightarrow{\pi_{j_i}} y_i$ whose endpoints avoid all bad cycles, all previously modified vertices, and the radius-$2 k$ multigraph balls around $\{u_i, v_i\}$ and prior modified vertices (the excluded set has size $O(k n_0^{4 k}) \ll n_0^{8 k} = N$), and replace $\pi_{j_i}$ by $(v_i \; y_i) \circ \pi_{j_i}$ (redirecting $u_i \mapsto y_i$ and $x_i \mapsto v_i$). Each switching destroys $C_i$ and creates no new short bad cycle of length at most $2 k$: a cycle using one new edge would require distance at most $2 k - 1$ between $\{u_i, v_i\}$ and $\{x_i, y_i\}$, while a cycle using both new edges either connects $\{u_i, v_i\}$ to $\{x_i, y_i\}$ in at most $2 k - 2$ steps or connects $x_i$ to $y_i$ in at most $2 k - 2$ steps avoiding $x_i \xrightarrow{\pi_{j_i}} y_i$, contradicting that $x_i$ lies on no short bad cycle. Because the modified vertex sets are pairwise disjoint across $i$, every row of $A_{\pi^*} - A_\pi$ has $\ell_1$ norm at most $4$ (at most $2$ when $u_i \neq v_i$ and at most $4$ when $u_i = v_i$ is a self-loop), shifting the Rayleigh quotient by at most $4$; as $n_0 \ge 64$, $(8 / 3) n_0^{3 / 4} + 4 \le 3 n_0^{3 / 4} + 2$ (since $n_0^{3 / 4} / 3 \ge 64^{3 / 4} / 3 > 7 > 2$). Since $\pi^*$ has no loops, parallel half-edges, or cycles of length at most $2 k$, its underlying graph $G_0$ is simple and $(2 r)$-regular with $A_{G_0} = A_{\pi^*}$, $\mathrm{egirth}(G_0) > 2 k$, and $\mathrm{HasSpectralBound}(G_0, 3 n_0^{3 / 4} + 2)$.
+\end{proof}
+
+\begin{theorem}[All-degree finite connected high-girth spectral expanders; \texttt{exists\string_\allowbreak{}high\string_\allowbreak{}girth\string_\allowbreak{}expander\string_\allowbreak{}all\string_\allowbreak{}degrees} at \leanline{6198}]
+For every $k \ge 1$ and every integer $n \ge 257$ (even or odd), setting $N = (2 \lfloor n / 2 \rfloor)^{8 k}$, there exists a connected $n$-regular simple graph $G$ on $[N]$ with $\mathrm{egirth}(G) > 2 k$ and $\mathrm{HasSpectralBound}(G, 4 n^{3 / 4})$.
+\end{theorem}
+
+\begin{proof}
+Put $r = \lfloor n / 2 \rfloor \ge 128 \ge 32$ and $n_0 = 2 r \ge 256$, so $N = n_0^{8 k}$ is even, and obtain $G_0$ on $[N]$ from Theorem 5.1(2) with $\mathrm{egirth}(G_0) > 2 k$ and spectral bound $\Lambda_0 = 3 n_0^{3 / 4} + 2$. When $n = n_0$ is even, we take $G = G_0$, since $n^{3 / 4} \ge 256^{3 / 4} = 64 > 2$ gives $\Lambda_0 \le 4 n^{3 / 4}$.
+
+When $n = n_0 + 1$ is odd, let $\mathcal{I}_N$ be the set of fixed-point-free involutions $\tau \in \mathrm{Perm}([N])$ ($\tau(x) \neq x$ and $\tau(\tau(x)) = x$), and for $\tau \in \mathcal{I}_N$ let $M_\tau$ be the $1$-regular matching graph joining $x$ and $\tau(x)$. Define $\mathrm{Bad}(\tau)$ to consist of all parallel pairs $(u, v)$ with $\{u, v\} \in E(G_0)$ and $\tau(u) = v$, together with all simple cycles of lengths $3 \le \ell \le 2 k$ in $G_0 \cup M_\tau$. Every element of $\mathrm{Bad}(\tau)$ uses $s \in [1, k]$ distinct $\tau$-edges (since $\mathrm{egirth}(G_0) > 2 k$), and in a uniform $\tau \in \mathcal{I}_N$ any $s$ disjoint pairs occur simultaneously with probability $\prod_{i = 0}^{s - 1} (N - 1 - 2 i)^{-1} \le (N - 2 k)^{-s}$. Counting alternating compositions of $G_0$-walks and $\tau$-edges gives $\mathbb{E}_\tau[|\mathrm{Bad}(\tau)|] = O_k(n_0^{2 k})$, so by averaging there exists $\tau_0 \in \mathcal{I}_N$ with $|\mathrm{Bad}(\tau_0)|$ bounded by $O_k(n_0^{2 k}) \ll N / (2 k)$. We eliminate $\mathrm{Bad}(\tau)$ by strong induction on $|\mathrm{Bad}(\tau)|$: while $\mathrm{Bad}(\tau)$ is nonempty, select a parallel edge $(u, v)$ if one exists and otherwise a $\tau$-step $(u, v = \tau(u))$ on a simple cycle in $\mathrm{Bad}(\tau)$; choose $x \in [N]$ avoiding $B_{G_0 \cup M_\tau}(u, 2 k) \cup B_{G_0 \cup M_\tau}(v, 2 k)$, its $\tau$-image, and all vertices appearing in $\mathrm{Bad}(\tau)$ (possible since $|B_{G_0 \cup M_\tau}(u, 2 k)| \le 2 n^{2 k}$ and $N = n_0^{8 k}$ dominates the excluded count), put $y = \tau(x)$, and form $\tau' \in \mathcal{I}_N$ pairing $u \leftrightarrow x$ and $v \leftrightarrow y$ and agreeing with $\tau$ elsewhere. The chosen witness leaves $\mathrm{Bad}(\tau')$, and no new witness enters $\mathrm{Bad}(\tau')$ (since $\{x, y\}$ lies at $(G_0 \cup M_\tau)$-distance strictly above $2 k$ from $\{u, v\}$ and lies in no member of $\mathrm{Bad}(\tau)$), so $\mathrm{Bad}(\tau') \subsetneq \mathrm{Bad}(\tau)$. At termination $\mathrm{Bad}(\tau^*) = \emptyset$, $G_0$ and $M_{\tau^*}$ are edge-disjoint, and $G = G_0 \cup M_{\tau^*}$ is simple and $(n_0 + 1)$-regular with $\mathrm{egirth}(G) > 2 k$. Because $M_{\tau^*}$ is $1$-regular, $|\langle v, A_{M_{\tau^*}} v \rangle| = |\sum_x v(x) v(\tau^*(x))| \le \|v\|_2^2$, giving spectral bound $\Lambda_0 + 1 = 3 n_0^{3 / 4} + 3 \le 4 n^{3 / 4}$ (as $n^{3 / 4} > 64 \ge 3$).
+
+Finally, in both parities $G$ is connected: if $C \subsetneq [N]$ were a nonempty connected component, the nonzero mean-zero test vector $v = (N - |C|) \mathbf{1}_C - |C| \mathbf{1}_{[N] \setminus C}$ would satisfy $A_G v = n v$ and hence $n \|v\|_2^2 \le 4 n^{3 / 4} \|v\|_2^2$, forcing $n^4 \le 256 n^3$, contrary to $n \ge 257$.
+\end{proof}
+
+\subsection{Complete Resolution of Conjecture 6.6 across All Models}
+
+\begin{theorem}[Simultaneous chopping and all-model resolution; \texttt{high\string_\allowbreak{}girth\string_\allowbreak{}chopping\string_\allowbreak{}and\string_\allowbreak{}all\string_\allowbreak{}model\string_\allowbreak{}resolution} at \leanline{6285}]
+For every integer $k \ge 1$, there exists $n_0 \ge 257$ (explicitly $n_0 = \max(257, (32000 k^2)^6)$) such that for every integer $n \ge n_0$, there exist $N \in \mathbb{N}$ and a connected $n$-regular simple graph $G$ on $[N]$ with $\mathrm{egirth}(G) > 2 k$ and $\mathrm{HasSpectralBound}(G, 4 n^{3 / 4})$ satisfying all six lower bounds below:
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item (Chopping game Conjecture 6.6) For all $d \ge 1$ and $m \in \mathbb{N}$, $\mathrm{Chop}^{G, = k}_{d, m}([N], [N])$ implies $m \ge n^{k / (3 d)}$.
+\item (Alice-first and Bob-first $d$-round protocols) For all $d \ge 2$ with $n \ge 2^{12 d}$ and every $d$-round $L$-bit protocol $P$ solving the distance-$k$ relation on $G$ (Alice-first or Bob-first), $L \ge (1 / (4 d)) k \log_2 n$.
+\item (Unbounded-round adaptive binary protocols) Every binary protocol tree $T$ solving the distance-$k$ relation on $G$ satisfies $\mathrm{depth}(T) \ge (k / 3) \log_2 n$.
+\item (Asymmetric two-round first-message bound) Every asymmetric two-round $(M_1, M_2)$ protocol solving the distance-$k$ relation on $G$ satisfies $M_1 \ge n^{k / 3}$.
+\item (Public-coin randomized error-$1 / 3$ protocols) Every finite public-coin protocol of cost $C$ and worst-case error at most $1 / 3$ solving the distance-$k$ relation on $G$ satisfies $C \ge (k / 3) \log_2 n$.
+\item (Nondeterministic terminal rectangle covers) Every terminal rectangle cover of the distance-$k$ pairs of $G$ of size $R$ satisfies $R \ge n^{k / 3}$.
+\end{enumerate}
+
+\end{theorem}
+
+\begin{proof}
+Set $n_0 = \max(257, (500 k^2 \cdot 64)^6)$ and let $n \ge n_0$. Take $G$ on $[N]$ from Theorem 5.2 ($[N]$ is nonempty since $G$ is connected), and set $q = n - 1$, $\Lambda = 4 n^{3 / 4}$, and $\rho = \rho(q, \Lambda)$. Since $\sqrt{q} \le n^{1 / 2} \le n^{3 / 4}$, we have $2 \sqrt{q} \le \Lambda$, and Theorem 3.2(1) gives $\rho \le \Lambda = 4 n^{3 / 4}$. As $q \ge n / 2$, it follows that $q / \rho \ge (n / 2) / (4 n^{3 / 4}) = n^{1 / 4} / 8$, whence $(q / \rho)^{2 k} \ge n^{k / 2} / 64^k = (n^{1 / 6} / 64)^k \cdot n^{k / 3}$. Because $n \ge (500 k^2 \cdot 64)^6$ and $k \ge 1$, we have $(n^{1 / 6} / 64)^k \ge (500 k^2)^k \ge 500 k^2$, yielding the master inequality
+\begin{equation}
+500 k^2 n^{k / 3} \le \left(\frac{q}{\rho}\right)^{2 k}. \tag{15}
+\end{equation}
+
+Combining (15) with Theorems 4.2 and 4.3 yields all six assertions immediately: (1) from $225 k^2 m^d \le 500 k^2 m^d$, giving $n^{k / 3} \le m^d$; (2) from $(2^{L + 1} - 1)^d \le 2^{(L + 1) d}$, giving $(k / (3 d)) \log_2 n \le L + 1$, and subtracting $1 \le (k / (12 d)) \log_2 n$ (since $n \ge 2^{12 d}$ and $k \ge 1$) to obtain $(1 / (4 d)) k \log_2 n \le L$; (3) from $225 k^2 \cdot 2^{\mathrm{depth}(T)} \le 500 k^2 \cdot 2^{\mathrm{depth}(T)}$; (4) from $4 k + 2 \le 500 k^2$; (5) from $1 - 1 / 3 - 1 / n^2 \ge 1 / 2$ (as $n^2 \ge 6$), so $((1 - 1 / 3 - 1 / n^2) / (11 k))^2 \ge 1 / (484 k^2) \ge 1 / (500 k^2)$; and (6) from $225 k^2 R \le 500 k^2 R$.
+\end{proof}
+
+\begin{theorem}[Resolution of Conjecture 6.6 of \cite{KR26}; \texttt{high\string_\allowbreak{}girth\string_\allowbreak{}distance\string_\allowbreak{}k\string_\allowbreak{}conjecture} at \leanline{6435}]
+For every integer $d \ge 2$, there exists $c > 0$ (namely $c = 1 / (4 d)$) such that for every integer $k \ge 1$, there exists $n_0 \in \mathbb{N}$ such that for every integer $n \ge n_0$, there exist $N \in \mathbb{N}$ and a connected $n$-regular simple graph $G$ on $[N]$ with $\mathrm{egirth}(G) > 2 k$ for which every deterministic $d$-round $L$-bit protocol solving the graph distance-$k$ relation on $G$ satisfies $c k \log_2 n \le L$.
+\end{theorem}
+
+\begin{proof}
+Fix $d \ge 2$ and set $c = 1 / (4 d) > 0$. For $k \ge 1$, let $n_0$ be the threshold from Theorem 5.3 and set $n_0' = \max(n_0, 2^{12 d})$; for every $n \ge n_0'$, apply Theorem 5.3(2).
+\end{proof}
+
+\section{Matching Upper Bounds, Exact Benchmarks, and Local Hypercubes}
+
+\subsection{Matching All-Round Ball-Coloring Upper Bounds}
+
+\begin{theorem}[One-round impossibility and matching ball-coloring upper bounds; \texttt{matching\string_\allowbreak{}ball\string_\allowbreak{}coloring\string_\allowbreak{}upper\string_\allowbreak{}bounds} at \leanline{6804}]
+Suppose $G = (V, E)$ is a finite nonempty $n$-regular simple graph with $n \ge 3$, $k \ge 1$, and $\mathrm{egirth}(G) > 2 k$, and set $M_1 = 1 + n \sum_{j = 0}^{2 k - 1} (n - 1)^j$. Then:
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item No deterministic $1$-round $L$-bit protocol solves the distance-$k$ relation on $G$, for any $L \in \mathbb{N}$.
+\item $M_1 \le 2 n (n - 1)^{2 k - 1}$, and $G$ admits an asymmetric two-round $(M_1, n)$ protocol solving the distance-$k$ relation (compare Proposition 6.5 of \cite{KR26}).
+\item $G$ admits a binary protocol tree $T$ with $\mathrm{rounds}(T) \le 2$ and $\mathrm{depth}(T) \le (2 k + 1) \lceil \log_2 n \rceil + 1$ solving the distance-$k$ relation.
+\item For every $d \ge 2$, $G$ admits a $d$-round $L$-bit protocol solving the distance-$k$ relation with $L \le \lfloor 10 k \lceil \log_2 n \rceil / d \rfloor + 1$.
+\end{enumerate}
+
+\end{theorem}
+
+\begin{proof}
+For (1), in a $1$-round protocol Alice receives no message from Bob, so for any fixed $x \in V$ Alice's output $x' = \mathrm{out}_A(x, [\mathrm{send}(0, x, [\,])])$ is independent of $y$; choosing $x'' \in N_G(x) \setminus \{x'\}$ (using $n \ge 3$) and extending $(x, x'')$ to a length-$k$ non-backtracking walk yields $y$ with $\mathrm{dist}_G(x, y) = k$ whose unique first step from $x$ is $x'' \neq x'$.
+
+For (2), $(n - 2) \sum_{j = 0}^{2 k - 1} (n - 1)^j = (n - 1)^{2 k} - 1$ (since $n - 2 \ge 1$), giving $M_1 = 1 + n ((n - 1)^{2 k} - 1) / (n - 2) \le 2 n (n - 1)^{2 k - 1}$ for all $n \ge 3$ and $k \ge 1$ (at $n = 3$, $M_1 = 3 \cdot 2^{2 k} - 2 \le 6 \cdot 2^{2 k - 1}$; for $n \ge 4$, $(n - 1) / (n - 2) \le 3 / 2 < 2$). For every $x \in V$, enumerating non-backtracking walks of lengths $1, \dots, 2 k$ starting at $x$ bounds $|\{z \in V \setminus \{x\} : \mathrm{edist}_G(x, z) \le 2 k\}| \le n \sum_{j = 0}^{2 k - 1} (n - 1)^j = M_1 - 1$. Ordering $V$ arbitrarily and assigning each vertex the least color in $[M_1]$ absent from its punctured distance-$2 k$ ball produces $c : V \to [M_1]$ such that $c(x_1) \neq c(x_2)$ whenever $1 \le \mathrm{edist}_G(x_1, x_2) \le 2 k$. Fix local bijections $\phi_x : [n] \to N_G(x)$. In round one, Alice sends $c(x) \in [M_1]$. By the triangle inequality, any two distinct vertices in $\{x \in V : \mathrm{dist}_G(x, y) = k\}$ have distance at most $2 k$, so Bob recovers $x$ uniquely from $(y, c(x))$, outputs the unique $y' \in N_G(y)$ with $\mathrm{dist}_G(y', x) = k - 1$, and replies with $\phi_x^{-1}(x') \in [n]$ where $x' \in N_G(x)$ has $\mathrm{dist}_G(x', y) = k - 1$; Alice outputs $\phi_x(m_2) = x'$.
+
+For (3), let $b = \lceil \log_2 n \rceil$, so $n \le 2^b$ and $M_1 \le 2 n^{2 k} \le 2^{2 k b + 1}$. Querying the $2 k b + 1$ binary digits of $c(x)$ on Alice's side followed by the $b$ binary digits of Bob's reply builds a binary tree $T$ with $\mathrm{rounds}(T) \le 2$ and $\mathrm{depth}(T) \le (2 k + 1) b + 1$.
+
+For (4), given any $d \ge 2$, partition the schedule into two phases: set $a_1 = \lfloor (d + 2) / 4 \rfloor \ge 1$ and $b_1 = \lfloor d / 2 \rfloor + 1 - a_1$. Since $2 \lfloor (d + 2) / 4 \rfloor \le \lfloor (d + 2) / 2 \rfloor = \lfloor d / 2 \rfloor + 1$, we have $b_1 \ge a_1 \ge 1$, and all $a_1$ even rounds $0, 2, \dots, 2 (a_1 - 1)$ strictly precede all $b_1$ odd rounds $2 a_1 - 1, 2 a_1 + 1, \dots, 2 \lfloor d / 2 \rfloor - 1 \le d - 1$. Put $L = \lfloor 2 k b / a_1 \rfloor + 1$, so $a_1 L \ge 2 k b + 1$ and $b_1 L \ge a_1 L \ge b$ (as $k \ge 1$). Alice transmits the $(2 k b + 1)$-bit encoding of $c(x)$ in $a_1$ slices of length at most $L$ during the first $a_1$ even rounds; Bob then reconstructs $c(x)$ and $x$ before round $2 a_1 - 1$ and transmits the $b$-bit encoding of $\phi_x^{-1}(x')$ in $b_1$ slices of length at most $L$ during the $b_1$ subsequent odd rounds (all remaining rounds transmit $[\,]$). Finally, $5 a_1 = 5 \lfloor (d + 2) / 4 \rfloor \ge d$ holds for every integer $d \ge 2$, so $\lfloor 2 k b / a_1 \rfloor = \lfloor 10 k b / (5 a_1) \rfloor \le \lfloor 10 k b / d \rfloor$ and $L \le \lfloor 10 k b / d \rfloor + 1$.
+\end{proof}
+
+Combined with Theorem 5.3(2), Theorem 6.1(4) determines the optimal $d$-round message complexity on high-girth $n$-regular graphs up to a universal multiplicative constant across all $d \ge 2$ and $k \ge 1$: $(1 / (4 d)) k \log_2 n \le L^*(G, d, k) \le (10 / d) k \lceil \log_2 n \rceil + 1$.
+
+\subsection{Exact Projective-Plane Incidence Benchmark}
+
+For $k = 2$, the smallest girth exceeding $2 k = 4$ is $6$, attained with Moore-optimal vertex count by the bipartite point-line incidence graphs of finite projective planes $\mathrm{PG}(2, F)$. On this family every parameter is computable without multiplicative constant loss.
+
+\begin{theorem}[Exact distance-$2$ benchmark on $\mathrm{PG}(2, F)$; \texttt{projective\string_\allowbreak{}plane\string_\allowbreak{}exact\string_\allowbreak{}benchmark} at \leanline{7219}]
+Let $F$ be a finite field of cardinality $q = |F| \ge 2$, and let $G = \mathrm{projPlaneIncidenceGraph}(F)$ on $V = \{\mathrm{false}, \mathrm{true}\} \times \mathrm{ProjPlaneCoord}(F)$. Then:
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item $|V| = 2 (q^2 + q + 1)$, $G$ is connected and $(q + 1)$-regular, $\mathrm{egirth}(G) = 6$, and for every $v : V \to \mathbb{R}$ summing to $0$ on points and on lines separately, $\|A_G v\|_2^2 = q \|v\|_2^2$.
+\item Every point-side two-sided terminal rectangle $A \times B$ for $k = 2$ (that is, $A, B \subseteq \{\mathrm{false}\} \times \mathrm{ProjPlaneCoord}(F)$) satisfies $|A| |B| \le (q + 1)^2$, and equality $|A| |B| = (q + 1)^2$ is attained.
+\item The exact minimum alphabet sizes of asymmetric two-round $(M_1, M_2)$ protocols solving distance-$2$ on $G$ are $(M_1^, M_2^) = (q^2 + q + 1, q + 1)$: there exists a valid $(q^2 + q + 1, q + 1)$ protocol, and every valid $(M_1, M_2)$ protocol satisfies $M_1 \ge q^2 + q + 1$ and $M_2 \ge q + 1$.
+\item Every winning chopping strategy $\mathrm{Chop}^{G, = 2}_{d, m}(V, V)$ satisfies $q^2 < m^d$.
+\item Every binary protocol tree $T$ solving distance-$2$ on $G$ satisfies $2 \log_2 q < \mathrm{depth}(T)$, and there exists a solving tree $T$ with $\mathrm{rounds}(T) \le 2$ and $\mathrm{depth}(T) \le \lceil \log_2(q^2 + q + 1) \rceil + \lceil \log_2(q + 1) \rceil$.
+\end{enumerate}
+
+\end{theorem}
+
+\begin{proof}
+Partitioning \texttt{Proj\allowbreak{}Plane\allowbreak{}Coord F} by its leading unit coordinate gives $q^2 + q + 1$ normalized triples ($q^2$ of the form $(1, a, b)$, $q$ of the form $(0, 1, c)$, and $(0, 0, 1)$), so $|V| = 2 (q^2 + q + 1)$. Every nonzero vector in $F^3$ has a unique normalized scalar multiple. For any point $p$, its orthogonal complement in $F^3$ has dimension $2$ and contains $(q^2 - 1) / (q - 1) = q + 1$ normalized lines, giving $(q + 1)$-regularity; for any two distinct points $p_1 \neq p_2$, their cross product $p_1 \times p_2 \neq 0$ normalizes to the unique common incident line $\ell(p_1, p_2)$, and dually two distinct lines meet in a unique point. Hence distinct same-side vertices lie at exact distance $2$ and non-incident opposite-side vertices lie at distance $3$, giving connectedness. Bipartiteness excludes odd cycles, uniqueness of common neighbors excludes $4$-cycles, and the coordinate triangle $(1, 0, 0), (0, 1, 0), (0, 0, 1)$ with its three coordinate lines forms a simple $6$-cycle, so $\mathrm{egirth}(G) = 6$. For $v$ mean-zero on each side, expanding $\sum_p (\sum_{\ell \sim p} v(1, \ell))^2 = \sum_{\ell_1, \ell_2} v(1, \ell_1) v(1, \ell_2) |N(\ell_1) \cap N(\ell_2)| = q \sum_\ell v(1, \ell)^2 + (\sum_\ell v(1, \ell))^2 = q \sum_\ell v(1, \ell)^2$ and adding the dual sum yields $\|A_G v\|_2^2 = q \|v\|_2^2$.
+
+For (2), let $A, B$ lie on the point side $P_0$ and be two-sided terminal for $k = 2$. If $|B| = 0$ the bound is trivial; if $|B| = 1$, $|A| |B| \le q^2 + q + 1 < (q + 1)^2$. If $|B| \ge 2$, choose distinct $y_1, y_2 \in B$ with unique line $\ell = \ell(y_1, y_2)$; for every $x \in A \setminus \{y_1, y_2\}$, $\mathrm{dist}_G(x, y_1) = \mathrm{dist}_G(x, y_2) = 2$, so Alice's witness line $x'$ contains both $y_1$ and $y_2$, forcing $x' = \ell$ and hence $x \in N(\ell)$. Thus $A \subseteq N(\ell)$ and $|A| \le q + 1$. If $|B| = 2$, $|A| |B| \le 2 (q + 1) < (q + 1)^2$; if $|B| \ge 3$ and $A \neq \emptyset$, picking $x \in A$ leaves at least two points of $B \setminus \{x\}$ all incident to Alice's line $x'$, forcing $B \subseteq N(x')$ and $|B| \le q + 1$, hence $|A| |B| \le (q + 1)^2$. Equality holds when $A = B = N((1, (0, 0, 1)))$, which has size $q + 1$ and constant witness $(1, (0, 0, 1))$. By point-line duality the same $(q + 1)^2$ ceiling holds on the line side $P_1$.
+
+For (3), to achieve $(q^2 + q + 1, q + 1)$, Alice sends the coordinate index of $x_2 \in \mathrm{ProjPlaneCoord}(F)$; since $\mathrm{dist}_G(x, y) = 2$ forces $x_1 = y_1$, Bob reconstructs $x = (y_1, x_2)$, outputs the unique common neighbor $z$ of $x$ and $y$, and sends the local index of $z$ in $N_G(x)$ of size $q + 1$. Conversely, given any solving $(M_1, M_2)$ protocol, if $M_1 < q^2 + q + 1$ then two distinct points $x_1 \neq x_2$ in $P_0$ share the same first message $a$; choosing a point $y \in P_0 \setminus N(\ell(x_1, x_2))$ (which exists since $q^2 + q + 1 > q + 1$) gives $\mathrm{dist}_G(x_1, y) = \mathrm{dist}_G(x_2, y) = 2$ with distinct required lines $\ell(y, x_1) \neq \ell(y, x_2)$, contradicting $\mathrm{out}_B(y, a)$. Fixing any point $x \in P_0$ and choosing for each of the $q + 1$ lines $\ell_i \sim x$ a second point $y_i \in N(\ell_i) \setminus \{x\}$ forces $q + 1$ distinct outputs $\mathrm{out}_A(x, \mathrm{msg}_B(y_i, \mathrm{msg}_A(x))) = \ell_i$, proving $M_2 \ge q + 1$.
+
+For (4), induction shows that on each monochromatic side $P_b$, $\mathrm{Chop}^{G, = 2}_{r, m}(A, B)$ with $A, B \subseteq P_b$ implies $|A| |B| \le m^r (q + 1)^2$. Given $\mathrm{Chop}^{G, = 2}_{d, m}(V, V)$, $d = 0$ is impossible since $(q^2 + q + 1)^2 > (q + 1)^2$, and for $d \ge 1$ Spoiler's first subset $A'$ satisfies $2 (q^2 + q + 1) \le m |A'|$, so some side $P_b$ has $q^2 + q + 1 \le m |A' \cap P_b|$; Duplicator responds with $B' = P_b$, yielding $(q^2 + q + 1)^2 \le m^d (q + 1)^2$. Since $q (q + 1) = q^2 + q < q^2 + q + 1$, this forces $q^2 < m^d$. Finally, restricting the at most $2^{\mathrm{depth}(T)}$ leaf rectangles of any solving binary tree $T$ to $P_0 \times P_0$ gives $(q^2 + q + 1)^2 \le 2^{\mathrm{depth}(T)} (q + 1)^2$, whence $q^2 < 2^{\mathrm{depth}(T)}$ and $2 \log_2 q < \mathrm{depth}(T)$, while binary encoding of the $(q^2 + q + 1, q + 1)$ protocol yields the matching two-round upper bound in (5).
+\end{proof}
+
+Instantiating $F = \mathbb{F}_q$ (\texttt{Galois\allowbreak{}Field p t}) evaluates Theorem 6.2 at every prime power $q = p^t \ge 2$, starting with the Heawood graph at $q = 2$ ($n = 3$, $|V| = 14$, $M_1^* = 7$, $M_2^* = 3$). Table 1 lists the resulting exact invariants across the first eight prime powers, and Table 2 contrasts the general Ramanujan bounds of Theorems 4.2 and 6.1 on explicit non-bipartite Lubotzky--Phillips--Sarnak graphs $X^{p, q_0}$ \cite{LPS88} (with smallest prime $q_0 > p^k$ satisfying $q_0 \equiv 1 \pmod 4$ and Legendre symbol $(p / q_0) = 1$, ensuring $\mathrm{girth}(X^{p, q_0}) \ge 2 \log_p q_0 > 2 k$) against the three-round cost on the infinite $n$-regular tree $T_n$.
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Exact distance-$2$ invariants of $\mathrm{PG}(2, \mathbb{F}_q)$ from Theorem 6.2: degree $n = q + 1$, order $|V| = 2 (q^2 + q + 1)$, extremal point-side terminal area $(q + 1)^2$, exact optimal asymmetric alphabet sizes $M_1^* = q^2 + q + 1$ and $M_2^* = q + 1$, strict binary tree lower bound $2 \log_2 q$, and two-round binary upper bound $\lceil \log_2 M_1^* \rceil + \lceil \log_2 M_2^* \rceil$.}
+{\setlength{\tabcolsep}{4.2pt}%
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+$q$ & $n$ & $|V|$ & Area $(q + 1)^2$ & $M_1^*$ & $M_2^*$ & $2 \log_2 q$ & 2-round bits \\
+\midrule
+2 & 3 & 14 & 9 & 7 & 3 & 2.0000 & 5 \\
+3 & 4 & 26 & 16 & 13 & 4 & 3.1699 & 6 \\
+4 & 5 & 42 & 25 & 21 & 5 & 4.0000 & 8 \\
+5 & 6 & 62 & 36 & 31 & 6 & 4.6439 & 8 \\
+7 & 8 & 114 & 64 & 57 & 8 & 5.6147 & 9 \\
+8 & 9 & 146 & 81 & 73 & 9 & 6.0000 & 11 \\
+9 & 10 & 182 & 100 & 91 & 10 & 6.3399 & 11 \\
+16 & 17 & 546 & 289 & 273 & 17 & 8.0000 & 14 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Explicit Ramanujan parameters on $X^{p, q_0}$ ($n = p + 1$, $\Lambda \le 2 \sqrt{p}$, $\rho = \sqrt{p}$): girth floor $\lceil 2 \log_p q_0 \rceil > 2 k$, Theorem 4.2(6) round-one floor $\lceil p^k / (4 k + 2) \rceil$, Theorem 4.2(5) binary tree floor $\max(0, k \log_2 p - \log_2(225 k^2))$, Theorem 6.1(3) ceiling $(2 k + 1) \lceil \log_2 n \rceil + 1$, and Theorem 6.3(1) infinite-tree three-round cost $\lceil \log_2 n \rceil + \lceil \log_2(2 k + 1) \rceil + 1$.}
+{\setlength{\tabcolsep}{4.2pt}%
+\begin{tabular}{@{}rrrrrrrrr@{}}
+\toprule
+$p$ & $n$ & $k$ & $q_0$ & Girth floor & $M_1$ floor & Binary floor & Binary ceiling & $T_n$ bits \\
+\midrule
+5 & 6 & 1 & 29 & 5 & 1 & 0.00 & 10 & 6 \\
+13 & 14 & 2 & 173 & 5 & 17 & 0.00 & 21 & 8 \\
+29 & 30 & 3 & 24413 & 7 & 1743 & 3.59 & 36 & 9 \\
+53 & 54 & 4 & 7890517 & 9 & 438361 & 11.10 & 55 & 11 \\
+101 & 102 & 6 & 1061520150689 & 13 & 40827698101 & 26.97 & 92 & 12 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{The Infinite-Tree Complexity Jump and Girth-Threshold Sharpness}
+
+\begin{theorem}[Infinite $n$-regular tree protocol and local-indistinguishability jump; \texttt{infinite\string_\allowbreak{}tree\string_\allowbreak{}jump\string_\allowbreak{}and\string_\allowbreak{}local\string_\allowbreak{}indistinguishability} at \leanline{7798}]
+Let $n \ge 2$ and $k \ge 1$.
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item The graph $T_n = \mathrm{infiniteRegTree}(n)$ has infinitely many vertices, is connected with $\mathrm{egirth}(T_n) = \infty$, has exact finite degree $n$ at every vertex, and admits a deterministic binary protocol tree $T$ solving the distance-$k$ relation with $\mathrm{rounds}(T) \le 3$ and
+\begin{equation}
+\mathrm{depth}(T) \le \lceil \log_2 n \rceil + \lceil \log_2(2 k + 1) \rceil + 1 \le \lceil \log_2 n \rceil + \lceil \log_2(2 k + 1) \rceil + \lceil \log_2(k + 1) \rceil. \tag{16}
+\end{equation}
+\item There exists $n_0 \in \mathbb{N}$ such that for every $n' \ge n_0$, there exists a finite connected $n'$-regular simple graph $G$ on $[N]$ with $\mathrm{egirth}(G) > 2 k$ such that for every vertex $v \in [N]$, $G[B_G(v, k)]$ is isomorphic to $T_{n'}[B_{T_{n'}}([\,], k)]$, yet every binary protocol tree $T$ solving the distance-$k$ relation on $G$ satisfies $\mathrm{depth}(T) \ge (k / 3) \log_2 n'$.
+\end{enumerate}
+
+\end{theorem}
+
+\begin{proof}
+In $T_n$, stripping the longest common suffix $z$ of two non-backtracking lists writes $x = u \mathbin{{+}{+}} z$ and $y = v \mathbin{{+}{+}} z$ where $u$ and $v$ have distinct last symbols whenever both are nonempty, producing a unique simple path of length $a + b$ ($a = |u|$, $b = |v|$) through their lowest common ancestor $z$. Thus $T_n$ is connected, acyclic ($\mathrm{egirth}(T_n) = \infty$), infinite (via alternating $\{0, 1\}$-words since $n \ge 2$), and $n$-regular ($N_{T_n}([\,]) = \{[i] : i \in [n]\}$ of size $n$; $N_{T_n}(c :: w) = \{w\} \cup \{i :: c :: w : i \neq c\}$ of size $1 + (n - 1) = n$), with $\mathrm{dist}_{T_n}(x, y) = a + b$.
+
+Now adapt the depth-comparison idea of Theorem 6.7 in \cite{KR26}. Suppose $\mathrm{dist}_{T_n}(x, y) = a + b = k$. Then $|x| - |y| = a - b \in \{-k, \dots, k\}$, a window of exact width $2 k + 1$.
+
+\begin{itemize}[leftmargin=1.8em]
+\item \emph{Round 1 (Alice, $\lceil \log_2(2 k + 1) \rceil$ bits):} Alice sends $|x| \bmod (2 k + 1)$. Knowing $|y|$ and $k$, Bob recovers the unique integer $a - b \in [-k, k]$ congruent to $|x| - |y| \pmod{2 k + 1}$, and hence recovers both $a = (k + (a - b)) / 2$ and $b = (k - (a - b)) / 2$.
+\item \emph{Round 2 (Bob, $1$ bit or $1 + \lceil \log_2 n \rceil$ bits):} Bob first sends a single bit indicating whether $a = 0$. If $a = 0$, then $x = z$ is an ancestor of $y$ at relative depth $b = k \ge 1$, so $y = b_0 :: \dots :: b_{k - 1} :: x$; Bob immediately appends the symbol $b_{k - 1} \in [n]$ ($\lceil \log_2 n \rceil$ bits) and the protocol terminates in $2 \le 3$ rounds with Alice outputting $b_{k - 1} :: x$ and Bob outputting $\mathrm{tail}(y)$.
+\item \emph{Round 3 (Alice, $\lceil \log_2 n \rceil$ bits, executed only when $a > 0$):} If Bob's bit was $0$ ($a > 0$), Bob stops speaking and Alice transmits the $(k - 1)$-th symbol of $x$ (or $0$ if $|x| < k$) in $\lceil \log_2 n \rceil$ bits. Alice knows $a > 0$ and outputs Alice's parent $\mathrm{tail}(x)$; Bob already knows $b$, outputting Bob's parent $\mathrm{tail}(y)$ if $b > 0$ and outputting $a_{k - 1} :: y$ (using Alice's symbol $a_{k - 1}$, since $b = 0$ implies $a = k \ge 1$ and $x = a_0 :: \dots :: a_{k - 1} :: y$) if $b = 0$.
+\end{itemize}
+
+Both branches use at most $3$ rounds and at most $\lceil \log_2(2 k + 1) \rceil + 1 + \lceil \log_2 n \rceil$ bits, and $1 \le \lceil \log_2(k + 1) \rceil$ holds for every $k \ge 1$, proving (16). For (2), take $n_0 = \max(257, (32000 k^2)^6)$ and for each $n' \ge n_0$ apply Theorem 5.2 with parameter $k + 1$ to obtain a finite connected $n'$-regular simple graph $G$ on $[N]$ with $\mathrm{egirth}(G) > 2 (k + 1) > 2 k + 1 > 2 k$ and spectral bound $\Lambda = 4 (n')^{3 / 4}$ (note that the induced closed radius-$k$ ball requires $\mathrm{egirth}(G) > 2 k + 1$, excluding an odd $(2 k + 1)$-cycle that places an edge between two vertices at distance $k$ from $v$, whereas $\mathrm{egirth}(G) > 2 k$ suffices for all path counts and lower bounds). Fixing a bijection $[n'] \to N_G(v)$ and at each non-root step a bijection from $[n'] \setminus \{c\}$ to $N_G(u) \setminus \{\mathrm{parent}(u)\}$ maps non-backtracking words of length at most $k$ bijectively and adjacency-preservingly onto $G[B_G(v, k)]$, while applying Theorem 4.2(5) as in Theorem 5.3(3) yields $\mathrm{depth}(T) \ge (k / 3) \log_2 n'$.
+\end{proof}
+
+\begin{theorem}[Sharpness of $\mathrm{egirth} > 2 k$ and universal expansion-free floor; \texttt{girth\string_\allowbreak{}threshold\string_\allowbreak{}sharpness\string_\allowbreak{}and\string_\allowbreak{}universal\string_\allowbreak{}lower\string_\allowbreak{}bound} at \leanline{7862}]
+\leavevmode
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item For all $k \ge 2$ and $r \ge 1$, the blown-up cycle $C_{2 k}[\overline{K}_r]$ is connected and $(2 r)$-regular with $\mathrm{egirth} \le 2 k$ (and exact $\mathrm{egirth} = 2 k$ when $r = 1$), yet admits a zero-bit ($L = 0$) protocol solving distance-$k$ for every $d \ge 0$.
+\item For every $n \ge 2$ (even or odd), $K_{n, n}$ is connected and $n$-regular with exact $\mathrm{egirth}(K_{n, n}) = 4$, yet admits a zero-bit ($L = 0$) protocol solving distance-$2$ for every $d \ge 0$.
+\item Conversely, for every finite nonempty $n$-regular simple graph $G = (V, E)$ with $n \ge 2$, $k \ge 1$, and $\mathrm{egirth}(G) > 2 k$ (with no spectral assumption), every binary protocol tree $T$ solving distance-$k$ satisfies $\mathrm{depth}(T) \ge 2 \log_2 n$, and every $d$-round $L$-bit protocol solving distance-$k$ satisfies $(2^{L + 1} - 1)^d \ge n^2$.
+\end{enumerate}
+
+\end{theorem}
+
+\begin{proof}
+On $C_{2 k}[\overline{K}_r]$ ($k \ge 2$, $r \ge 1$), every vertex $(i, a)$ has the $2 r$ neighbors $((i \pm 1) \bmod 2 k, b)$, the fiber selector $i \mapsto (i, 0)$ embeds a $2 k$-cycle (which is all of $C_{2 k}$ when $r = 1$), and $\mathrm{dist}((i, a), (j, b)) = k$ holds if and only if $j = (i + k) \bmod 2 k$; thus outputting $((i + 1) \bmod 2 k, 0)$ with zero communication always reduces the distance to $k - 1$. Similarly, on $K_{n, n}$ ($n \ge 2$), $\mathrm{egirth}(K_{n, n}) = 4$ and $\mathrm{dist}((b, i), (b', j)) = 2$ holds if and only if $b = b'$ and $i \neq j$, so outputting $(\neg b, 0)$ requires zero bits.
+
+For (3), let $A \times B$ be any two-sided terminal rectangle in $G$. For each $x \in A$ with witness $x' \in N_G(x)$, every $y \in B$ with $\mathrm{dist}_G(x, y) = k$ is reached by a unique length-$(k - 1)$ non-backtracking walk starting at $x'$ whose first step avoids $x$; by $n$-regularity there are $(n - 1)^{k - 1}$ such walks, so $E_k(A, B) \le |A| (n - 1)^{k - 1}$. By symmetry $E_k(A, B) \le |B| (n - 1)^{k - 1}$, whence $E_k(A, B) \le \sqrt{|A| |B|} (n - 1)^{k - 1}$. Any solving binary tree $T$ (respectively $d$-round $L$-bit protocol $P$) partitions $V \times V$ into $R \le 2^{\mathrm{depth}(T)}$ (respectively $R \le (2^{L + 1} - 1)^d$) disjoint terminal rectangles $\{A_i \times B_i\}_{i = 1}^R$ with $\sum_{i = 1}^R |A_i| |B_i| = |V|^2$. Summing and applying Cauchy--Schwarz yields
+\[
+n (n - 1)^{k - 1} |V| = E_k(V, V) = \sum_{i = 1}^R E_k(A_i, B_i) \le (n - 1)^{k - 1} \sum_{i = 1}^R \sqrt{|A_i| |B_i|} \le (n - 1)^{k - 1} \sqrt{R} |V|.
+\]
+
+Canceling $(n - 1)^{k - 1} |V| > 0$ (valid for all $n \ge 2$ and $k \ge 1$) gives $n \le \sqrt{R}$, so $n^2 \le R$.
+\end{proof}
+
+Notice that the universal floor $2 \log_2 n$ in Theorem 6.4(3) is optimal up to $O(1 / n)$ bits at $k = 1$: on the $(2^t - 1)$-dimensional hypercube $Q_n$ ($n = 2^t - 1$, $\mathrm{egirth}(Q_n) = 4 > 2$), Alice transmits the $t$-bit Hamming syndrome of $x$ ($n + 1$ values), allowing Bob to identify the unique differing coordinate $i \in [n]$ and reply with $i$, using $(n + 1) n$ leaves and $2 \lceil \log_2 n \rceil$ bits.
+
+\subsection{Local Hypercubes and Binary BCH Cayley Quotients}
+
+\begin{theorem}[$k$-local $n$-hypercubes and explicit binary BCH Cayley quotients; \texttt{k\string_\allowbreak{}local\string_\allowbreak{}hypercube\string_\allowbreak{}and\string_\allowbreak{}bch\string_\allowbreak{}cayley\string_\allowbreak{}quotients} at \leanline{8191}]
+\leavevmode
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item (compare Definition 6.3 and Proposition 6.4 of \cite{KR26}) For all $n \ge 1$, $m \ge 0$, $k \ge 1$, and $g : [n] \to \mathbb{F}_2^m$ that is $(2 k + 1)$-wise linearly independent and spans $\mathbb{F}_2^m$, the Cayley graph $G = \mathrm{Cay}(\mathbb{F}_2^m, g)$ is connected, $n$-regular, and a $k$-local $n$-hypercube, satisfies the Hamming sphere-packing bound $\sum_{j = 0}^k \binom{n}{j} \le 2^m$, and admits an asymmetric two-round $(2^m, n)$ protocol and a two-round binary protocol tree of depth at most $m + \lceil \log_2 n \rceil$ solving the distance-$k$ relation.
+\item (Explicit odd-power binary BCH family) For every $t \ge 1$ and $k \ge 1$, putting $n = 2^t - 1$, there exist $m \le 1 + k t$ and a $(2 k + 1)$-wise linearly independent spanning family $g : [n] \to \mathbb{F}_2^m$ such that $\mathrm{Cay}(\mathbb{F}_2^m, g)$ is a connected $n$-regular $k$-local $n$-hypercube on $2^m \le 2 (n + 1)^k$ vertices admitting a two-round binary protocol tree of depth at most $1 + (k + 1) t$ bits solving the distance-$k$ relation.
+\end{enumerate}
+
+\end{theorem}
+
+\begin{proof}
+For (1), since $2 k + 1 \ge 3$, every $g(i)$ is nonzero and $g$ is injective, so $G$ is $n$-regular, and $\mathrm{span}_{\mathbb{F}_2}(g([n])) = \mathbb{F}_2^m$ gives connectedness. For each $v \in \mathbb{F}_2^m$, consider $\psi_v(s) = v + \sum_{i \in s} g(i)$ on $\{s \subseteq [n] : |s| \le k\}$. Over $\mathbb{F}_2$, $\psi_v(s) - \psi_v(s') = \sum_{i \in s \triangle s'} g(i)$. Since $|s \triangle s'| \le 2 k < 2 k + 1$, $\psi_v$ is injective (giving $\sum_{j = 0}^k \binom{n}{j} \le 2^m$); since every walk of length at most $k$ from $v$ cancels repeated generators modulo $2$ to a subset of size at most $k$, $\psi_v$ surjects onto $B_G(v, k)$; and for $|s|, |s'| \le k$, $\{\psi_v(s), \psi_v(s')\} \in E(G)$ holds if and only if $\sum_{i \in (s \triangle s') \triangle \{j\}} g(i) = 0$ for some $j \in [n]$, which by $|(s \triangle s') \triangle \{j\}| \le 2 k + 1$ holds if and only if $s \triangle s' = \{j\}$, matching adjacency in \texttt{hamming\allowbreak{}Ball\allowbreak{}Graph n k} with $\psi_v(\emptyset) = v$. To solve distance-$k$ in two rounds, Alice transmits $x \in \mathbb{F}_2^m$ ($m$ bits); for $\mathrm{dist}_G(x, y) = k$, $y - x = \sum_{i \in s} g(i)$ for a unique $s \subseteq [n]$ of size $k \ge 1$, so choosing any $i \in s$ gives $\mathrm{dist}_G(x + g(i), y) = \mathrm{dist}_G(y + g(i), x) = |s \setminus \{i\}| = k - 1$, and Bob outputs $y + g(i)$ and sends $i \in [n]$ ($\lceil \log_2 n \rceil$ bits).
+
+For (2), let $K = \mathbb{F}_{2^t}$ (\texttt{Galois\allowbreak{}Field 2 t}), which has characteristic $2$, $|K| = 2^t$, and $\dim_{\mathbb{F}_2} K = t$, and enumerate $K^{\times} = \{\alpha_0, \dots, \alpha_{n - 1}\}$ ($n = 2^t - 1$). Define $G_{\mathrm{raw}} : [n] \to \mathbb{F}_2 \times K^k$ by
+\begin{equation}
+G_{\mathrm{raw}}(i) = \bigl(1, \alpha_i, \alpha_i^3, \alpha_i^5, \dots, \alpha_i^{2 k - 1}\bigr). \tag{17}
+\end{equation}
+
+Suppose for contradiction that a nonempty subset $S \subseteq [n]$ of cardinality $s = |S| \le 2 k + 1$ satisfies $\sum_{i \in S} G_{\mathrm{raw}}(i) = 0$. The initial $\mathbb{F}_2$-coordinate forces $s$ to be even, so $1 \le s \le 2 k$. The remaining $k$ coordinates assert that the odd power sums $p_r = \sum_{i \in S} \alpha_i^r$ vanish for every odd $r \in \{1, 3, \dots, 2 k - 1\}$. Because $K$ has characteristic $2$, the Frobenius endomorphism gives $p_{2 u} = (\sum_{i \in S} \alpha_i^u)^2 = p_u^2$, so strong induction on $r$ yields $p_r = 0$ for \emph{every} integer $1 \le r \le s$. Writing $S = \{i_0, \dots, i_{s - 1}\}$ and $\beta_a = \alpha_{i_a}$, the equations $\sum_{a = 0}^{s - 1} \beta_a^{r - 1} \beta_a = 0$ ($1 \le r \le s$) express $V(\beta)^{\mathsf{T}} \beta = 0$, where $V(\beta)_{a, b} = \beta_a^b$ is the $s \times s$ Vandermonde matrix. Since $\beta_0, \dots, \beta_{s - 1}$ are pairwise distinct in the field $K$, $\det V(\beta) = \prod_{a < b} (\beta_b - \beta_a) \neq 0$, forcing $\beta = 0$, contrary to $\beta_0 \in K^{\times}$ and $s \ge 1$. Finally, let $W = \mathrm{span}_{\mathbb{F}_2}(G_{\mathrm{raw}}([n])) \le \mathbb{F}_2 \times K^k$; then $m = \dim_{\mathbb{F}_2} W \le 1 + k t$, and identifying $W \cong \mathbb{F}_2^m$ via an $\mathbb{F}_2$-basis produces a spanning $(2 k + 1)$-wise linearly independent family $g : [n] \to \mathbb{F}_2^m$ (note that no restriction between $k$ and $n$ is needed; when $2 k + 1 > n$, $m = n$ and $\mathrm{Cay}(\mathbb{F}_2^m, g) \cong Q_n$). Applying (1) with $2^m \le 2^{1 + k t} = 2 (n + 1)^k$ and $\lceil \log_2(2^t - 1) \rceil \le t$ gives depth at most $1 + (k + 1) t$.
+\end{proof}
+
+Table 3 compares the BCH dimension ceiling $1 + k t$ against the Hamming sphere-packing lower bound $\lceil \log_2 \sum_{j = 0}^k \binom{n}{j} \rceil$ and the ambient hypercube dimension $n = 2^t - 1$. Because the odd-power map (17) skips all even exponents by Frobenius doubling, the gap $(1 + k t) - \log_2 \sum_{j = 0}^k \binom{n}{j}$ approaches the small additive constant $1 + \sum_{j = 1}^k \log_2 j$ for fixed $k$ as $t \to \infty$ (as opposed to losing a factor of $2$ from naive all-power Reed-Solomon parity checks).
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Exponential state-space compression and two-round distance-$k$ syndrome complexity of the explicit binary BCH $k$-local $n$-hypercubes over $\mathbb{F}_{2^t}$ from Theorem 6.5(2).}
+{\setlength{\tabcolsep}{4.2pt}%
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+$t$ & $n = 2^t - 1$ & $k$ & Sphere floor (bits) & BCH $m$ ceiling & Quotient vs $Q_n$ & 2-round bits \\
+\midrule
+4 & 15 & 2 & 7 & 9 & $2^9$ vs $2^{15}$ & 13 \\
+5 & 31 & 2 & 9 & 11 & $2^{11}$ vs $2^{31}$ & 16 \\
+6 & 63 & 3 & 16 & 19 & $2^{19}$ vs $2^{63}$ & 25 \\
+8 & 255 & 3 & 22 & 25 & $2^{25}$ vs $2^{255}$ & 33 \\
+10 & 1023 & 4 & 36 & 41 & $2^{41}$ vs $2^{1023}$ & 51 \\
+12 & 4095 & 5 & 54 & 61 & $2^{61}$ vs $2^{4095}$ & 73 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Formalization Notes and Open Directions}
+
+\subsection{Structure and Verification of the Lean 4 Development}
+
+The complete development is formalized in \texttt{Arxiv260901759.\allowbreak{}lean} in Lean 4 against Mathlib using solely the four Mathlib modules \texttt{Mathlib.\allowbreak{}Analysis.\allowbreak{}Matrix.\allowbreak{}Spectrum}, \texttt{Mathlib.\allowbreak{}Analysis.\allowbreak{}Special\allowbreak{}Functions.\allowbreak{}Log.\allowbreak{}Base}, \texttt{Mathlib.\allowbreak{}Combinatorics.\allowbreak{}Simple\allowbreak{}Graph.\allowbreak{}Girth}, and \texttt{Mathlib.\allowbreak{}Field\allowbreak{}Theory.\allowbreak{}Finite.\allowbreak{}Galois\allowbreak{}Field}. Every theorem depends solely on Lean's three standard foundational axioms (\texttt{propext}, \texttt{Classical.\allowbreak{}choice}, and \texttt{Quot.\allowbreak{}sound}), with zero custom axioms and zero unproved assumptions. Three design choices kept the formalization self-contained and uniform across finite and infinite settings:
+
+\begin{itemize}[leftmargin=1.8em]
+\item Factoring the eight incidence relations of Theorem 3.1 abstractly and introducing the half-edge alphabet $\{\mathrm{false}, \mathrm{true}\} \times [r]$ handled both simple graphs and permutation multigraphs with loops and parallel edges without quotienting by edge orientations, while deflating $A_G$ to $A_0 = A_G - (n / |V|) \mathbf{1} \mathbf{1}^{\mathsf{T}}$ in Theorem 3.2 applied the finite-dimensional spectral theorem cleanly without assuming connectedness.
+\item In Section 5, pairing the probabilistic first-moment analysis of random permutation lifts at $N = (2 r)^{8 k}$ with monotone deterministic involution switching for odd degrees eliminated any second-moment calculation on matchings while yielding a single explicit vertex count $N = (2 \lfloor n / 2 \rfloor)^{8 k}$ and connectedness threshold $n \ge 257$ across both parities.
+\item In Section 6, normalized homogeneous coordinates \texttt{Proj\allowbreak{}Plane\allowbreak{}Coord F}, non-backtracking word trees \texttt{Inf\allowbreak{}Tree\allowbreak{}Vertex n}, and the Frobenius--Vandermonde argument over \texttt{Galois\allowbreak{}Field 2 t} eliminated projective quotients, infinite-graph choice chains, and Newton-sum division issues in characteristic $2$.
+\end{itemize}
+
+\subsection{Open Problems}
+
+Beyond the Boolean-hypercube Conjectures 4.8 and 4.9 of \cite{KR26} highlighted in Section 1.3, our results suggest three concrete quantitative questions:
+
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item \emph{Exact two-round exponent on high-girth expanders:} For $d = 2$ and fixed $k \ge 2$, Theorem 4.2(6) yields $M_1 \ge \Omega_k(n^k)$ on Ramanujan graphs (sharp at $k = 2$ on $\mathrm{PG}(2, \mathbb{F}_q)$, where $M_1^* = q^2 + q + 1$ by Theorem 6.2(3)), whereas greedy distance-$2 k$ ball coloring gives $M_1 \le 2 n^{2 k}$ (Theorem 6.1(2)). Determining whether the optimal two-round complexity on high-girth Ramanujan graphs is $(1 + o(1)) k \log_2 n$ or $(2 + o(1)) k \log_2 n$ for $k \ge 3$ remains open.
+\item \emph{Sharp leading constant in $d$-round protocols:} Combining Theorem 4.2(4) with near-Ramanujan random regular graphs \cite{Fri08} improves the constant $c_d = 1 / (4 d)$ of Theorem 5.4 to $(1 - \varepsilon) / d$ (and a direct round-by-round asymmetric refinement for fixed $d$ invites comparison with $(2 + o(1)) / d$); whether $L^*(G, d, k)$ scales strictly as $\Theta((k / d) \log_2 n)$ or permits a faster decay in $d$ for large fixed $d$ on \emph{every} high-girth $n$-regular graph is settled up to the factor between $1 / (4 d)$ and $10 / d$ by Theorems 5.3(2) and 6.1(4).
+\item \emph{Lower bounds on minimum-size $k$-local $n$-hypercubes:} On our binary BCH $k$-local $n$-hypercubes of Theorem 6.5(2), Theorem 6.5(2) gives a two-round upper bound of $(k + 1) \log_2(n + 1) + 1$ bits; determining whether every $d$-round protocol on these graphs requires $\Omega_d(k \log_2 n)$ bits (as an intermediate milestone between Conjecture 6.6 and the full hypercube $Q_n$) is a natural open problem.
+\end{enumerate}
+
+\begin{thebibliography}{GRSS23}
+
+\bibitem[ABLS07]{ABLS07}
+N. Alon, I. Benjamini, E. Lubetzky, and S. Sodin, Non-backtracking random walks mix faster, \emph{Commun. Contemp. Math.} \textbf{9} (2007), no. 4, 585--603. \url{https://doi.org/10.1142/S0219199707002551}
+
+\bibitem[AC88]{AC88}
+N. Alon and F. R. K. Chung, Explicit construction of linear sized tolerant networks, \emph{Discrete Math.} \textbf{72} (1988), no. 1--3, 15--19. \url{https://doi.org/10.1016/0012-365X(88)90189-6}
+
+\bibitem[Bas92]{Bas92}
+H. Bass, The Ihara--Selberg zeta function of a tree lattice, \emph{Internat. J. Math.} \textbf{3} (1992), no. 6, 717--797. \url{https://doi.org/10.1142/S0129167X92000357}
+
+\bibitem[BS87]{BS87}
+A. Broder and E. Shamir, On the second eigenvalue of random regular graphs, in \emph{28th Annual Symposium on Foundations of Computer Science (FOCS 1987)}, IEEE, 1987, pp. 286--294. \url{https://doi.org/10.1109/SFCS.1987.45}
+
+\bibitem[Fri08]{Fri08}
+J. Friedman, A proof of Alon's second eigenvalue conjecture and related problems, \emph{Mem. Amer. Math. Soc.} \textbf{195} (2008), no. 910, viii+100 pp. \url{https://doi.org/10.1090/memo/0910}
+
+\bibitem[GRSS23]{GRSS23}
+M.~G\"o\"os, A. Riazanov, A. Sofronova, and D. Sokolov, Top-down lower bounds for depth-four circuits, in \emph{2023 IEEE 64th Annual Symposium on Foundations of Computer Science (FOCS)}, IEEE, 2023, pp. 1048--1055. \url{https://doi.org/10.1109/FOCS57990.2023.00063}
+
+\bibitem[Has89]{Has89}
+K. Hashimoto, Zeta functions of finite graphs and representations of $p$-adic groups, in \emph{Automorphic Forms and Geometry of Arithmetic Varieties}, Adv. Stud. Pure Math., vol. 15, Academic Press, Boston, 1989, pp. 211--280. \url{https://doi.org/10.1016/B978-0-12-330580-0.50015-X}
+
+\bibitem[HJP95]{HJP95}
+J.~H{\aa}stad, S.~Jukna, and P.~Pudl\'ak, Top-down lower bounds for depth-three circuits, \emph{Comput. Complexity} \textbf{5} (1995), no. 2, 99--112. \url{https://doi.org/10.1007/BF01268140}
+
+\bibitem[KW90]{KW90}
+M. Karchmer and A. Wigderson, Monotone circuits for connectivity require super-logarithmic depth, \emph{SIAM J. Discrete Math.} \textbf{3} (1990), no. 2, 255--265. \url{https://doi.org/10.1137/0403021}
+
+\bibitem[KR26]{KR26}
+G\"ulce Karde\c{s} and Benjamin Rossman, On top-down and local lower bounds for $\mathrm{AC}^0$ circuits, preprint (2026), arXiv:2609.01759, 22 pp. \url{https://arxiv.org/abs/2609.01759}
+
+\bibitem[KKM99]{KKM99}
+S.~Klav\v{z}ar, J. Koolen, and H. M. Mulder, Graphs which locally mirror the hypercube structure, \emph{Inform. Process. Lett.} \textbf{71} (1999), no. 2, 87--90. \url{https://doi.org/10.1016/S0020-0190(99)00089-7}
+
+\bibitem[LPS88]{LPS88}
+A. Lubotzky, R. Phillips, and P. Sarnak, Ramanujan graphs, \emph{Combinatorica} \textbf{8} (1988), no. 3, 261--277. \url{https://doi.org/10.1007/BF02126799}
+
+\bibitem[MWW04]{MWW04}
+B. D. McKay, N. C. Wormald, and B. Wysocka, Short cycles in random regular graphs, \emph{Electron. J. Combin.} \textbf{11} (2004), no. 1, R66, 1--12. \url{https://doi.org/10.37236/1819}
+
+\bibitem[Ros19]{Ros19}
+B. Rossman, Subspace-invariant $\mathrm{AC}^0$ formulas, \emph{Log. Methods Comput. Sci.} \textbf{15} (2019), no. 3, 3:1--3:12. \url{https://doi.org/10.23638/LMCS-15(3:3)2019}
+
+\bibitem[Sac63]{Sac63}
+H. Sachs, Regular graphs with given girth and restricted circuits, \emph{J. London Math. Soc.} \textbf{s1-38} (1963), no. 1, 423--429. \url{https://doi.org/10.1112/jlms/s1-38.1.423}
+
+\bibitem[Yao77]{Yao77}
+A. C.-C. Yao, Probabilistic computations: Toward a unified measure of complexity, in \emph{18th Annual Symposium on Foundations of Computer Science (SFCS 1977)}, IEEE, 1977, pp. 222--227. \url{https://doi.org/10.1109/SFCS.1977.24}
+
+\end{thebibliography}
+
+\end{document}
