@@ -4589,7 +4589,7 @@ private lemma p3_a6 {r N K : ℕ} (F : Fin r → Finset (Fin N × Fin N)) (hK : 
     rw[p3_h,←Fintype.card_piFinset];exact congrArg card (by ext;simp[p3_p,Fintype.mem_piFinset])
  rw[J,←prod_pow_eq_pow_sum,←prod_mul_distrib,Fintype.card_fun,Fintype.card_perm,
   Fintype.card_fin, show N.factorial^Fintype.card (Fin r)=∏_:Fin r,N.factorial by simp]
- exact prod_le_prod (fun _ _=>Nat.zero_le _) fun j _=>by
+ exact prod_le_prod fun j _=>by
   have h:=(p3_F.1 u).2 j
   exact B _ (I j) ⟨fun _ w _ v e=>(h _ w).symm.trans (e▸h _ v), fun _ w _ v e =>
     (o j).injective ((h _ w).trans (e.trans (h _ v).symm))⟩
